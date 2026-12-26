@@ -6,7 +6,9 @@ Firmware and Windows software that turn a [Hadley telescope](https://www.printab
 
 ![The Sky page, with the telescope on the Andromeda Galaxy](docs/images/sky.png)
 
-**[Download the latest version](../../releases/latest)**, unpack it and open `Hadley Ecliptic.exe`. Nothing needs installing. Windows may warn about an unknown publisher, because the program is not signed: choose More info, then Run anyway.
+**[Download the latest version](../../releases/latest)**: open `Hadley-Ecliptic-setup.exe`, which installs the app with a Start menu entry and an uninstaller. It needs no administrator. If you would rather not install anything, unpack `Hadley-Ecliptic-windows.zip` and open `Hadley Ecliptic.exe` in it. Both use the same settings.
+
+Windows may warn about an unknown publisher, because the program is not signed: choose More info, then Run anyway. To update, close the app and run the new installer. Settings and alignments are kept, also when you uninstall. They are in `%APPDATA%\Hadley Ecliptic`.
 
 No telescope yet? Press Connect, then "Try the demo mount".
 

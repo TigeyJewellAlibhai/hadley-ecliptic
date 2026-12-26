@@ -11,7 +11,8 @@
     "start": "npm run build && electron .",
     "demo": "npm run build && electron . --demo",
     "test": "node --test",
-    "package:win": "npm run build && node scripts/package-win.js"
+    "package:win": "npm run build && node scripts/package-win.js",
+    "installer": "node scripts/installer.js"
   },
   "dependencies": {
     "astronomy-engine": "2.1.19",

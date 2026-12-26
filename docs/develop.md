@@ -23,6 +23,6 @@ Bluetooth uses the Nordic UART service layout. One computer can be connected at 
 
 ## Releases
 
-GitHub Actions runs the tests and builds both firmwares, the demo mount and the Windows folder on every push. Pushing a tag such as `v1.0.1` makes a release with the Windows zip. The version is in `app/package.json`, and that of the firmware in `firmware/src/protocol.h`.
+GitHub Actions runs the tests and builds both firmwares, the demo mount, the Windows folder and the installer on every push, then installs, starts, updates and uninstalls the app on Windows. Publishing a release with a new tag, such as `v1.0.1`, adds the installer and the zip to it after about 15 minutes. `npm run installer` builds the installer from the Windows folder and needs [NSIS](https://nsis.sourceforge.io). The version is in `app/package.json`, and that of the firmware in `firmware/src/protocol.h`.
 
 The star catalogue and the info texts are rebuilt with `node scripts/build-catalog.js` and `node scripts/build-info.js`. How the pictures were made is in [app/scripts/pictures](../app/scripts/pictures/README.md).
