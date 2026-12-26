@@ -1,0 +1,253 @@
+# What the info panel says about well-known objects. One line each: key, a tab, text. Written for this app.
+Moon	Our only natural satellite, 384,400 km away on average and about a quarter as wide as the Earth. The same side always faces us, because it turns once per orbit. The dark plains are old lava. Craters stand out best along the line between day and night, so a half Moon shows more than a full one.
+Sun	The star that we live next to: a ball of hot gas 109 times as wide as the Earth, 150 million km away. Its light takes just over eight minutes to get here. Looking at it through a telescope or finder without a proper solar filter over the front blinds at once. With one, the disc shows sunspots, dark places where it is a little cooler, which move across in about two weeks as the Sun turns.
+Mercury	The smallest planet and the closest to the Sun, which it circles in 88 days. It never strays far from the Sun, so it shows only low in the twilight. A telescope shows a tiny disc with phases like the Moon's.
+Venus	Almost the size of the Earth, wrapped in thick cloud that reflects most sunlight, which makes it the brightest planet. The surface is about 465 °C. A telescope shows no detail but clear phases, from a small full disc to a large thin crescent.
+Mars	Half as wide as the Earth, cold and dusty, with the largest volcano and one of the longest canyons known. It is worth a close look for a few months around its opposition, every 26 months. Then a telescope shows a polar cap and dark markings.
+Jupiter	The largest planet, with more mass than all the others together, and a day of under 10 hours. A small telescope shows its two main cloud belts and the four moons that Galileo found in 1610: Io, Europa, Ganymede and Callisto. They change places from night to night.
+Saturn	A gas giant nine times as wide as the Earth. Its rings are countless pieces of ice, wide enough to reach most of the way from the Earth to the Moon but mostly only tens of metres thick. They show at about 25 times magnification. The brightest dot nearby is its largest moon, Titan.
+Uranus	An ice giant four times as wide as the Earth, tipped on its side so that it rolls around the Sun once in 84 years. William Herschel found it with a telescope in 1781. It looks like a small, pale blue-green disc.
+Neptune	The outermost planet, an ice giant with the fastest winds known in the solar system. It was found in 1846 where calculations from the motion of Uranus said it would be. It needs a telescope, which shows a tiny bluish dot.
+M1	The remains of a star that exploded. Chinese astronomers saw the explosion in the year 1054, bright enough to show by day for weeks. In the middle, a neutron star turns 30 times a second. It is about 6,500 light-years away.
+M2	One of the larger globular clusters, with about 150,000 stars in a ball 175 light-years wide. It is about 37,000 light-years away, far beyond the centre of the Milky Way's disc.
+M3	A globular cluster of about half a million stars, 34,000 light-years away. It has more known variable stars than any other cluster. Larger telescopes break it up into stars almost to the middle.
+M4	One of the nearest globular clusters, about 6,000 light-years away, right beside the bright star Antares. A line of stars seems to run through its middle.
+M5	A bright globular cluster 24,500 light-years away and, at about 13 billion years, one of the oldest. It holds more than 100,000 stars.
+M6	The Butterfly Cluster, about 80 stars in the shape of open wings, 1,600 light-years away. The brightest is an orange giant among blue stars.
+M7	A large, bright open cluster close to the tail of Scorpius. Ptolemy described it around the year 130. It is about 980 light-years away and shows best at the lowest magnification.
+M8	The Lagoon Nebula, a huge cloud of gas in which stars are forming, 4,000 to 6,000 light-years away. It can be seen without a telescope from a dark place. A dark lane splits it, with a young cluster on one side.
+M9	A globular cluster near the centre of the Milky Way. Dust in front of it takes away much of its light on one side. It is about 26,000 light-years away.
+M10	A globular cluster in Ophiuchus, about 14,000 light-years away. Its neighbour M12 is only 3° off, so the two are easy to compare.
+M11	The Wild Duck Cluster, one of the richest open clusters, with nearly 3,000 stars about 6,200 light-years away. Its brighter stars form a V, like ducks in flight.
+M12	A loose globular cluster 16,000 light-years away. The pull of the Milky Way has probably stripped it of many of its small stars.
+M13	The finest globular cluster in the northern sky: several hundred thousand stars about 22,000 to 25,000 light-years away. In 1974 the Arecibo telescope sent a radio message toward it. A medium telescope shows it full of tiny stars.
+M14	A globular cluster of about 150,000 stars, 30,000 light-years away. It looks slightly oval and is hard to break up into stars.
+M15	One of the densest globular clusters, about 33,000 light-years away. Its middle has collapsed into a tiny, bright core. It also contains a planetary nebula, which is rare in such clusters.
+M16	The Eagle Nebula, a young star cluster in the gas it formed from, 5,700 light-years away. Hubble's picture of its dark columns, the Pillars of Creation, made it famous. A small telescope mostly shows the cluster.
+M17	The Omega or Swan Nebula, one of the brightest places of star formation in the Milky Way, about 5,500 light-years away. In a telescope it looks like a swan or a tick mark.
+M18	A small, young open cluster between M17 and the star cloud M24, about 4,000 light-years away.
+M19	A globular cluster that is clearly flattened, perhaps because it lies near the centre of the Milky Way. It is about 28,000 light-years away.
+M20	The Trifid Nebula shows three kinds of nebula at once: red glowing gas, blue dust that reflects starlight, and the dark lanes that split it in three. It is about 4,100 light-years away, close to M8.
+M21	A young open cluster of about 60 stars, some 4,000 light-years away, close to the Trifid Nebula.
+M22	One of the brightest globular clusters, brighter than M13 but low for northern observers. At about 10,600 light-years it is also one of the nearest.
+M23	A rich open cluster of about 150 stars, 2,000 light-years away, on the edge of the Milky Way's bright band.
+M24	Not a cluster but a gap in the dust, through which we see a deep field of Milky Way stars. It is wonderful in binoculars, with thousands of stars in one view.
+M25	A bright, loose open cluster about 2,000 light-years away. One of its stars, U Sagittarii, changes in brightness every 6.7 days.
+M26	A small open cluster about 5,000 light-years away. A spot with few stars near its middle is probably a dust cloud in front of it.
+M27	The Dumbbell Nebula, gas that a dying star has blown off. It was the first planetary nebula ever found, by Messier in 1764. Large, bright and about 1,300 light-years away, it is one of the best for small telescopes.
+M28	A small, dense globular cluster close to the star at the top of the Sagittarius teapot, about 18,000 light-years away.
+M29	A small open cluster in Cygnus whose brightest stars look like a tiny dipper. Dust dims it a great deal. It is several thousand light-years away.
+M30	A dense globular cluster about 27,000 light-years away. It orbits the Milky Way the wrong way round, so it probably came from a small galaxy that ours swallowed.
+M31	The nearest large galaxy and the farthest thing most people can see without a telescope, 2.5 million light-years away. It has about a trillion stars and is moving toward us. Use the lowest magnification: it is six times as wide as the Moon.
+M32	A small, bright companion of the Andromeda Galaxy, about 2.5 million light-years away. It may be the core of a larger galaxy that lost its outer stars.
+M33	The Triangulum Galaxy, the third largest of our local group, about 2.7 million light-years away. We see it from above. Its light is spread thin, so it needs a dark sky and low magnification.
+M34	An open cluster of about 100 stars, 1,500 light-years away. It is as wide as the full Moon and good in binoculars.
+M35	A large open cluster at the feet of Gemini, 2,800 light-years away. Right beside it, a telescope shows the much more distant and older cluster NGC 2158.
+M36	The youngest of the three bright clusters in Auriga, about 4,100 light-years away. It has about 60 hot stars.
+M37	The richest cluster in Auriga, with over 500 stars about 4,500 light-years away. An orange star sits near its middle.
+M38	An open cluster in Auriga whose brighter stars form a slanted cross. It is about 4,200 light-years away.
+M39	A very loose, bright cluster of about 30 stars, only 1,000 light-years away. It is best in binoculars.
+M40	Not a nebula but two ordinary stars that happen to lie close together in our view. Messier noted them in 1764 while looking for a nebula that an older catalogue had reported there.
+M41	A bright open cluster 4° south of Sirius, with about 100 stars 2,300 light-years away. It can be seen without a telescope from a dark place.
+M42	The Orion Nebula, the nearest large birthplace of stars, about 1,340 light-years away. It shows without a telescope as a fuzzy spot in Orion's sword. Four young stars in the middle, the Trapezium, make the gas glow.
+M43	Part of the Orion Nebula, cut off from the main part by a dark lane of dust. A single young star lights it up.
+M44	The Beehive or Praesepe, known since antiquity as a small cloud. Galileo was the first to see that it is made of stars. It has about 1,000, at 600 light-years. Use binoculars or the lowest magnification.
+M45	The Pleiades or Seven Sisters, the best-known star cluster, 444 light-years away. Its hot blue stars are only about 100 million years old. The faint haze around them in photos is dust that they are passing through.
+M46	A rich open cluster of about 500 stars, 5,000 light-years away. A tiny ring in front of it is the planetary nebula NGC 2438, which is not part of it.
+M47	A bright, loose cluster beside M46, about 1,600 light-years away. Its few bright stars contrast nicely with the faint swarm of its neighbour.
+M48	A large open cluster in Hydra, about 2,500 light-years away. Messier noted the wrong position, so for a long time it counted as lost.
+M49	The brightest galaxy in the Virgo cluster, a giant elliptical one about 56 million light-years away. It looks like a round glow without detail.
+M50	An open cluster in Monoceros, about 3,000 light-years away, with a red star among its blue ones.
+M51	The Whirlpool Galaxy, the first in which spiral arms were seen, by Lord Rosse in 1845. The smaller galaxy at the end of one arm is passing it and stirs up new stars. It is about 28 million light-years away.
+M52	A rich open cluster in Cassiopeia, close to the Bubble Nebula. Its distance is uncertain, about 5,000 light-years.
+M53	One of the more distant globular clusters in Messier's list, about 58,000 light-years away, close to the star Diadem.
+M54	A globular cluster that belongs to another galaxy. It lies in the core of the Sagittarius dwarf galaxy, which the Milky Way is pulling apart, about 87,000 light-years away.
+M55	A large, loose globular cluster 17,500 light-years away. Its stars are spread so thinly that a small telescope shows many of them one by one.
+M56	A small globular cluster between Albireo and the Ring Nebula, about 33,000 light-years away.
+M57	The Ring Nebula, the glowing outer layers of a star like the Sun that has reached its end. It looks like a tiny smoke ring, easy to find between two bright stars of Lyra. It is about 2,500 light-years away.
+M58	A spiral galaxy with a bar in the Virgo cluster, about 62 million light-years away and one of the most distant objects in Messier's list.
+M59	An elliptical galaxy in the Virgo cluster, about 50 million light-years away. M60 is in the same low-power view.
+M60	A giant elliptical galaxy in the Virgo cluster, about 55 million light-years away. A small spiral galaxy, NGC 4647, seems to touch it.
+M61	A spiral galaxy in Virgo that we see from above, about 52 million light-years away. Unusually many exploding stars have been seen in it.
+M62	A dense globular cluster near the centre of the Milky Way, 22,000 light-years away. It looks lopsided.
+M63	The Sunflower Galaxy, a spiral with many short, patchy arms, about 29 million light-years away. It belongs to the same group as M51.
+M64	The Black Eye Galaxy, named after the dark band of dust in front of its bright middle. Its outer gas turns the opposite way to its inner part. It is about 17 million light-years away.
+M65	A spiral galaxy, about 35 million light-years away. With M66 and NGC 3628 it forms the Leo Triplet, which fits in one low-power view.
+M66	The brightest of the Leo Triplet, about 35 million light-years away. The pull of its neighbours has bent its spiral arms.
+M67	One of the oldest open clusters known, about 4 billion years, with stars much like the Sun. It has over 500 stars about 2,800 light-years away.
+M68	A globular cluster in Hydra, low in the sky for northern observers, about 33,000 light-years away.
+M69	A small globular cluster in the lower part of the Sagittarius teapot, about 29,000 light-years away.
+M70	A small, dense globular cluster near M69, about 29,000 light-years away. Comet Hale-Bopp was found right beside it in 1995.
+M71	A loose cluster that long counted as an open one but is a globular cluster, about 13,000 light-years away. It lies in the middle of the small arrow, Sagitta.
+M72	A faint globular cluster in Aquarius, about 55,000 light-years away.
+M73	Four stars in a small Y. They are not a cluster and only happen to lie in the same direction.
+M74	A beautiful spiral galaxy that we see exactly from above, about 32 million light-years away. Its light is spread so thin that it is one of the hardest Messier objects to see.
+M75	A dense and distant globular cluster, about 67,000 light-years away, on the far side of the Milky Way.
+M76	The Little Dumbbell, one of the faintest objects in Messier's list. It is gas from a dying star, some 2,500 light-years away, and looks like a tiny bar or apple core.
+M77	A bright spiral galaxy about 35 to 45 million light-years away. A massive black hole swallows gas in its middle, which makes the centre unusually bright.
+M78	The brightest nebula that only reflects starlight. Two young stars light up the dust, about 1,350 light-years away, close to Orion's belt.
+M79	A globular cluster in an unusual place, in the winter sky, away from the centre of the Milky Way. It is about 42,000 light-years away.
+M80	A small and very dense globular cluster, about 33,000 light-years away. In 1860 a star in it flared up and outshone the whole cluster for a few days.
+M81	Bode's Galaxy, one of the brightest in the sky, a fine spiral about 12 million light-years away. M82 is right beside it, in the same low-power view.
+M82	The Cigar Galaxy, seen from the side. A close pass by M81 set off a burst of new stars, whose energy blows gas out of the middle. It is about 12 million light-years away.
+M83	The Southern Pinwheel, one of the nearest bright spiral galaxies with a bar, about 15 million light-years away. Six or more exploding stars have been seen in it.
+M84	A large galaxy in the heart of the Virgo cluster, about 60 million light-years away. With M86 beside it, it begins a curved row of galaxies, Markarian's Chain.
+M85	The northernmost bright galaxy of the Virgo cluster, about 60 million light-years away. It looks like a round glow with a bright middle.
+M86	A large galaxy in the middle of the Virgo cluster, about 52 million light-years away. It moves toward us, falling through the cluster, while most galaxies move away.
+M87	A giant galaxy with several trillion stars, about 54 million light-years away. The black hole in its middle, 6.5 billion times as heavy as the Sun, was the first ever pictured, in 2019.
+M88	A spiral galaxy in the Virgo cluster, about 47 to 60 million light-years away. We see it at an angle, so it looks like a smaller Andromeda.
+M89	An elliptical galaxy in the Virgo cluster, almost perfectly round, about 50 million light-years away.
+M90	A large spiral galaxy in the Virgo cluster, about 59 million light-years away. It has lost much of its gas, so few new stars form in it.
+M91	A spiral galaxy with a clear bar in the Virgo cluster, about 63 million light-years away. It was lost for two centuries because Messier noted the wrong position.
+M92	A bright globular cluster in Hercules that is often missed because of M13. It is about 27,000 light-years away and one of the oldest known.
+M93	A bright open cluster in Puppis, about 3,400 light-years away. Its brightest stars form a small wedge.
+M94	A galaxy with a very bright middle, surrounded by a ring in which many stars are forming, about 16 million light-years away.
+M95	A spiral galaxy with a bar inside a ring, about 33 million light-years away. M96 is in the same low-power view.
+M96	The brightest galaxy of a group in Leo, about 31 million light-years away. Its arms are uneven, probably from the pull of its neighbours.
+M97	The Owl Nebula, gas from a dying star about 2,000 light-years away. Two dark spots look like an owl's eyes, but they need a larger telescope and a dark sky.
+M98	A spiral galaxy in the Virgo cluster that we see almost from the side, about 44 million light-years away. It moves toward us.
+M99	A spiral galaxy in the Virgo cluster that we see from above, about 50 million light-years away. One of its arms reaches far out.
+M100	A fine spiral galaxy seen from above, about 55 million light-years away. Its pulsating stars helped Hubble to measure how fast the universe expands.
+M101	The Pinwheel Galaxy, a huge spiral seen from above, about 21 million light-years away and wider than the Milky Way. It is spread thin, so it needs a dark sky and low magnification. A star exploded in it in 2023.
+NGC5866	Most likely the galaxy NGC 5866 in Draco, which we see exactly from the side with a thin line of dust. It is about 50 million light-years away.
+M103	A small open cluster in Cassiopeia, about 8,000 to 9,000 light-years away, with a red star near its middle.
+M104	The Sombrero Galaxy, seen almost from the side, with a dark band of dust around a large glowing middle. It is about 31 million light-years away.
+M105	A nearly round elliptical galaxy in Leo, about 34 million light-years away, with a massive black hole in its middle. Two more galaxies are close by.
+M106	A bright spiral galaxy about 24 million light-years away. Gas that circles its central black hole gave one of the most exact distances to any galaxy.
+M107	A loose globular cluster in Ophiuchus, about 20,000 light-years away.
+M108	A galaxy that we see from the side, mottled with dust, about 45 million light-years away. The Owl Nebula, M97, is in the same low-power view.
+M109	A spiral galaxy with a bar, about 80 million light-years away, the farthest in Messier's list by most measurements. It is right beside a bright star of the Big Dipper.
+M110	A small elliptical companion of the Andromeda Galaxy, about 2.7 million light-years away. It has some dust and young stars, which is unusual for its kind.
+NGC104	47 Tucanae, the second brightest globular cluster, with about a million stars 13,000 to 15,000 light-years away. It shows without a telescope, beside the Small Magellanic Cloud.
+NGC253	The Sculptor or Silver Coin Galaxy, one of the brightest beyond our local group, about 11 million light-years away. New stars form in it at a furious rate.
+NGC292	The Small Magellanic Cloud, a dwarf galaxy that keeps company with the Milky Way, about 200,000 light-years away. Its pulsating stars gave Henrietta Leavitt the key to measuring distances in the universe.
+NGC457	The Owl or ET Cluster. Two bright stars are the eyes, and the others form a body with outstretched wings. It is about 7,900 light-years away.
+NGC869	One half of the Double Cluster in Perseus. The two clusters are only a few hundred light-years apart, about 7,500 light-years away, and 14 million years young. One of the finest sights at low magnification.
+NGC884	One half of the Double Cluster in Perseus, with several red supergiants among its blue stars. It lies about 7,500 light-years away, next to NGC 869.
+NGC891	A spiral galaxy seen exactly from the side, with a dark line of dust along it, about 30 million light-years away. The Milky Way would look much like this from outside.
+NGC1499	The California Nebula, named after its shape, a cloud of glowing hydrogen about 1,000 light-years away. It is very large and faint, so it is mostly a target for cameras.
+NGC2070	The Tarantula Nebula in the Large Magellanic Cloud, the largest region of star formation near us, about 160,000 light-years away. In the place of the Orion Nebula it would cast shadows at night.
+NGC2238	Part of the Rosette Nebula, a ring of glowing gas around a young cluster, about 5,000 light-years away. The stars in the middle have blown the hole.
+NGC2244	The young star cluster in the middle of the Rosette Nebula, about 5,000 light-years away. Its hot stars make the gas around them glow.
+NGC2264	The Christmas Tree Cluster, bright young stars in the shape of a tree, about 2,500 light-years away. The dark Cone Nebula is at its tip.
+NGC2392	The Eskimo Nebula, gas around a dying star, several thousand light-years away. In a small telescope it is a bluish disc with a star in the middle.
+NGC2403	A bright spiral galaxy about 10 million light-years away, a smaller relative of the Triangulum Galaxy.
+NGC3115	The Spindle Galaxy, a bright lens-shaped galaxy that we see from the side, about 32 million light-years away.
+NGC3132	The Southern Ring Nebula, gas from a dying star about 2,000 light-years away. It was one of the first targets of the James Webb telescope.
+NGC3242	The Ghost of Jupiter, a planetary nebula that looks about as large as the planet, blue-green and bright, several thousand light-years away.
+NGC3372	The Carina Nebula, larger and brighter than the Orion Nebula, about 8,500 light-years away. Inside is Eta Carinae, a giant star that flared up in the 1840s and may explode soon, in astronomical terms.
+NGC3532	The Wishing Well Cluster, about 150 stars like coins in a well, 1,300 light-years away. It was the first thing that Hubble looked at, in 1990.
+NGC4038	The Antennae, two galaxies in the middle of a collision, about 70 million light-years away. Their gas clouds crash together and form thousands of new clusters. Long tails of stars gave them their name.
+NGC4039	One of the two Antennae galaxies, which are colliding, about 70 million light-years away.
+NGC4565	The Needle Galaxy, a large spiral seen exactly from the side, about 40 million light-years away. It is as thin as its name says, with a small bulge in the middle.
+NGC4631	The Whale Galaxy, seen from the side, about 30 million light-years away. A small companion swims above its back.
+NGC4755	The Jewel Box, a small, bright cluster of blue stars with one red one, about 6,400 light-years away, beside the Southern Cross.
+NGC5128	Centaurus A, a giant galaxy that swallowed a smaller one, whose dust lies across it as a dark band. It is about 12 million light-years away and one of the strongest radio sources in the sky.
+NGC5139	Omega Centauri, the largest and brightest globular cluster of the Milky Way, with about 10 million stars 17,000 light-years away. It may be the core of a galaxy that ours swallowed.
+NGC6302	The Bug or Butterfly Nebula. A dying star, one of the hottest known, blows out two wings of gas. It is about 3,000 light-years away.
+NGC6397	One of the nearest globular clusters, about 7,800 light-years away. It shows many single stars even in a small telescope.
+NGC6543	The Cat's Eye Nebula, many layered shells of gas around a dying star, about 3,300 light-years away. In 1864 its light first proved that such nebulae are made of gas.
+NGC6822	Barnard's Galaxy, a small irregular galaxy of our local group, about 1.6 million light-years away. It is large and very faint.
+NGC6826	The Blinking Planetary. Look straight at its central star and the nebula vanishes. Look slightly past it and the nebula comes back.
+NGC6888	The Crescent Nebula. A massive, hot star blows a strong wind into gas that it shed earlier. It is about 5,000 light-years away.
+NGC6946	The Fireworks Galaxy, about 25 million light-years away. Ten exploding stars have been seen in it in a century, more than in any other galaxy.
+NGC6960	The western part of the Veil Nebula, the remains of a star that exploded 10,000 to 20,000 years ago, about 2,400 light-years away. A filter for nebulae makes a great difference.
+NGC6992	The eastern and brightest part of the Veil Nebula, thin threads of gas from a star that exploded 10,000 to 20,000 years ago, about 2,400 light-years away.
+NGC6995	Part of the eastern Veil Nebula, the remains of a star that exploded 10,000 to 20,000 years ago.
+NGC7000	The North America Nebula, which a dark cloud gives the outline of the continent, about 2,600 light-years away. It is wider than three full Moons and best in binoculars under a dark sky.
+NGC7009	The Saturn Nebula, gas around a dying star with a thin handle on each side, like Saturn's rings seen from the edge. It is several thousand light-years away.
+NGC7023	The Iris Nebula, dust that reflects the blue light of a young star, about 1,300 light-years away.
+NGC7293	The Helix Nebula, one of the nearest planetary nebulae, about 650 light-years away. It is half as wide as the Moon but faint, so use low magnification and a filter if you have one.
+NGC7331	A bright spiral galaxy in Pegasus, about 40 million light-years away. The small group Stephan's Quintet is half a degree away.
+NGC7635	The Bubble Nebula, a round shell that the wind of a massive star has blown, about 7,000 to 11,000 light-years away.
+NGC7662	The Blue Snowball, a small, bright and clearly bluish planetary nebula, several thousand light-years away.
+NGC7789	Caroline's Rose, a rich and old cluster that Caroline Herschel found in 1783. Loops of stars and dark lanes look like the petals of a rose. It is about 7,000 light-years away.
+IC434	The glowing curtain behind the Horsehead Nebula, about 1,300 light-years away. The horse's head is a dark cloud in front of it. It is famous in photos and very hard to see.
+IC5070	The Pelican Nebula, part of the same cloud as the North America Nebula beside it.
+IC5146	The Cocoon Nebula, a small cluster in the cloud it formed from, at the end of a long dark lane.
+Collinder399	The Coathanger, ten stars that look exactly like one, upside down. They only happen to line up. Perfect for binoculars.
+ESO056-115	The Large Magellanic Cloud, a small galaxy that keeps company with the Milky Way, about 160,000 light-years away. In 1987 the nearest exploding star in centuries was seen in it.
+Sirius	The brightest star in the night sky, mostly because it is only 8.6 light-years away. A tiny companion, Sirius B, is a white dwarf: as heavy as the Sun but the size of the Earth.
+Canopus	The second brightest star, a bright giant 310 light-years away. It never rises for much of the north. Spacecraft use it to find their direction.
+Arcturus	The brightest star of the northern half of the sky, an orange giant 37 light-years away. Follow the curve of the Big Dipper's handle to find it. The Sun will look like this in some 5 billion years.
+Rigil Kentaurus	Alpha Centauri, the nearest star system, 4.4 light-years away. A telescope splits it into two stars like the Sun. The third, Proxima, is the nearest star of all.
+Vega	A hot white star 25 light-years away and one corner of the Summer Triangle. About 12,000 years ago it was the pole star and it will be again in about 12,000 more. It was the first star, after the Sun, to be photographed.
+Capella	Two yellow giants that circle each other so closely that they look like one, 43 light-years away.
+Rigel	A blue supergiant, many tens of thousands of times as bright as the Sun, about 860 light-years away. A telescope shows a faint companion close beside it.
+Procyon	The name means "before the dog", because it rises before Sirius. It is 11.5 light-years away and has a white dwarf as a companion.
+Betelgeuse	A red supergiant so large that in the place of the Sun it would swallow the Earth and Mars. It will explode within about 100,000 years. In 2019 it dimmed clearly, because it had thrown off a cloud of dust.
+Achernar	The hot star at the end of the river Eridanus. It turns so fast that it is one of the flattest stars known, much wider at its equator.
+Hadar	Three massive hot stars, about 390 light-years away. With Alpha Centauri it points to the Southern Cross.
+Altair	One corner of the Summer Triangle, only 17 light-years away. It turns once in about 9 hours, so fast that it bulges at its equator.
+Acrux	The brightest star of the Southern Cross, about 320 light-years away. A small telescope splits it into two bright blue stars.
+Aldebaran	An orange giant 65 light-years away, the eye of the bull. It seems to belong to the Hyades cluster around it but is only half as far away.
+Antares	A red supergiant about 550 light-years away. Its name means "rival of Mars", because of its colour. In the place of the Sun it would reach beyond the orbit of Mars.
+Spica	Two hot blue stars that circle each other in four days, so close that they are egg-shaped, about 250 light-years away.
+Pollux	The nearest giant star, 34 light-years away. A planet larger than Jupiter circles it.
+Fomalhaut	A young star 25 light-years away, surrounded by wide belts of dust and ice. It is the only bright star in its part of the autumn sky.
+Deneb	The tail of the swan and one corner of the Summer Triangle. It is one of the farthest bright stars, roughly 1,400 to 2,600 light-years away, so it must be about 100,000 times as bright as the Sun.
+Mimosa	The second brightest star of the Southern Cross, a hot blue giant about 280 light-years away.
+Regulus	The heart of the lion, 79 light-years away. It turns so fast that it is not far from breaking apart. It lies on the path of the Moon, which sometimes covers it.
+Adhara	A hot blue star about 430 light-years away. About 4.7 million years ago it was much closer and the brightest star in our sky.
+Castor	Six stars that look like one. A small telescope shows two of them. It is 51 light-years away.
+Shaula	The sting of the scorpion, several hot stars about 570 light-years away.
+Gacrux	The red star at the top of the Southern Cross. At 88 light-years, it is the nearest red giant.
+Bellatrix	Orion's left shoulder, a hot blue star about 250 light-years away.
+Elnath	The tip of one of the bull's horns, a blue giant 134 light-years away.
+Alnilam	The middle star of Orion's belt, a blue supergiant, some 1,200 to 2,000 light-years away. It is hundreds of thousands of times as bright as the Sun.
+Alnitak	The left star of Orion's belt. A telescope shows a close companion. The Flame and Horsehead nebulae are right beside it.
+Mintaka	The right star of Orion's belt, almost exactly on the celestial equator. A small telescope shows a wide companion.
+Alioth	The brightest star of the Big Dipper, 83 light-years away.
+Dubhe	The front corner of the Big Dipper's bowl, an orange giant 123 light-years away. With Merak it points to Polaris.
+Merak	With Dubhe it forms the pointers, which lead to Polaris. It is about 80 light-years away.
+Mirfak	The brightest star of Perseus, a yellow supergiant about 510 light-years away in the middle of a loose cluster that is lovely in binoculars.
+Alkaid	The end of the Big Dipper's handle, a hot blue star 104 light-years away.
+Mizar	The middle of the Big Dipper's handle. Good eyes see Alcor beside it. A telescope splits Mizar itself: it was the first double star found with one. It is about 83 light-years away.
+Alcor	The faint companion of Mizar, an old test of good eyesight.
+Polaris	The pole star, a yellow supergiant about 430 light-years away. It stands within a degree of the point that the whole northern sky seems to turn around, and it is closest around the year 2100. A telescope shows a faint companion.
+Alphard	The "solitary one", an orange giant 180 light-years away in an empty part of the sky.
+Hamal	The brightest star of Aries, an orange giant 66 light-years away. In antiquity the Sun stood near it at the start of spring.
+ο Cet	A red giant that swells and shrinks every 332 days. It can be bright enough to see easily, and then vanish without a telescope for months. The first variable star of its kind to be found, in 1596.
+Algol	The demon star. Every 2 days and 21 hours it dims for a few hours, because a fainter star passes in front of it. You can watch it happen without a telescope.
+Almach	One of the finest double stars, golden and blue, in a small telescope. It is about 350 light-years away.
+Alpheratz	A corner of the Great Square of Pegasus, though it belongs to Andromeda, 97 light-years away.
+Mirach	A red giant 200 light-years away. A faint galaxy, NGC 404, hides right beside it. It is also the starting point for finding the Andromeda Galaxy.
+Shedar	The brightest star of Cassiopeia, an orange giant about 230 light-years away.
+Albireo	The head of the swan and the favourite double star of many: one golden, one blue, wide enough apart for any telescope. It is about 400 light-years away.
+Sadr	The middle of the Northern Cross, a supergiant some 1,800 light-years away amid large faint nebulae.
+Thuban	The pole star when the pyramids were built, about 2700 BC. It is about 300 light-years away.
+Kochab	The brighter of the two "guardians of the pole" in the Little Dipper, an orange giant 131 light-years away.
+Eltanin	The brightest star of Draco. In trying to measure its distance, James Bradley found in 1728 the first proof that the Earth moves through space.
+Rasalgethi	A red giant so large that it would reach beyond the orbit of Mars if it took the Sun's place. A telescope shows a companion that looks greenish beside it.
+Rasalhague	The head of the serpent bearer, 49 light-years away. It turns very fast.
+Denebola	The tail of the lion, 36 light-years away, with a disc of dust around it.
+Algieba	Two golden giants close together, one of the best double stars for a small telescope. It is about 130 light-years away.
+Porrima	Two equal stars, 38 light-years away, that circle each other in 169 years. They were closest in 2005 and get easier to split every year.
+Cor Caroli	A fine double star for small telescopes, about 110 light-years away. Its strong magnetic field makes it a model for a whole class of stars.
+Izar	A close double star of orange and blue, so pretty that it was named Pulcherrima, the most beautiful. It needs steady air and high magnification.
+Alphecca	The jewel in the Northern Crown, 75 light-years away. A companion passes in front of it every 17 days.
+Enif	The nose of Pegasus, an orange supergiant about 690 light-years away.
+Nunki	The second brightest star of Sagittarius, in the handle of the teapot, about 230 light-years away. Its name is Babylonian.
+Kaus Australis	The brightest star of Sagittarius, at the lower right of the teapot, about 140 light-years away.
+Alcyone	The brightest star of the Pleiades, a hot blue giant about 440 light-years away.
+Diphda	The brightest star of Cetus, an orange giant 96 light-years away.
+Menkar	A red giant about 250 light-years away, in the jaws of the sea monster Cetus.
+Zubenelgenubi	A wide double star that binoculars split, 76 light-years away. The name means "southern claw", from when Libra was part of the scorpion.
+Zubeneschamali	The brightest star of Libra, about 185 light-years away. Some people see it as green, though stars are never really green.
+μ Cep	The Garnet Star, one of the largest and reddest stars that can be seen without a telescope. In the place of the Sun it would reach beyond Mars and perhaps Jupiter.
+Alderamin	The brightest star of Cepheus, 49 light-years away. It will be close to the pole in about 5,500 years.
+Quadrantids	The first shower of the year, with a sharp peak of only about six hours around January 3 or 4. It is named after Quadrans Muralis, a constellation that no longer exists.
+Lyrids	The oldest shower on record: the Chinese noted it in 687 BC. Usually it is modest, but now and then it brings up to 100 meteors an hour.
+Eta Aquariids	Dust from Halley's Comet that hits the air at 66 km/s. The meteors are fast and often leave glowing trails. The shower is much better from the south.
+Southern Delta Aquariids	A long, steady shower of faint meteors in late July, best from the south. The first Perseids appear at the same time.
+Alpha Capricornids	Few meteors, but slow and often very bright ones.
+Perseids	The favourite of the northern summer, with many bright meteors on warm nights around August 12. The dust comes from comet Swift-Tuttle, which returns every 133 years.
+Orionids	Dust from Halley's Comet, like the Eta Aquariids in May. The meteors are fast and many leave trails.
+Southern Taurids	Slow meteors over many weeks. There are few, but some are very bright fireballs.
+Northern Taurids	Slow meteors over many weeks, with now and then a very bright fireball around early November.
+Leonids	Usually a quiet shower, but about every 33 years it can turn into a storm of thousands an hour, as in 1833, 1966 and 2001. They are the fastest meteors of all, at about 70 km/s.
+Geminids	The strongest shower of the year, around December 14, with bright, often coloured meteors all night. Unusually, the dust comes from an asteroid, Phaethon, and not from a comet.
+Ursids	A small shower just before Christmas. Its meteors seem to come from near Polaris, so in the north they can be seen all night.
+25544	The largest structure ever built in space, 109 metres wide, with people aboard since November 2000. It circles the Earth every 93 minutes at a height of about 400 km and is often the brightest thing in the sky after the Moon and Venus.
+48274	China's space station, with a crew of three, about 390 km up. Its first part was launched in 2021.
+20580	The telescope that has looked at the universe from orbit since 1990. It is as large as a bus, with a mirror 2.4 metres wide, about 500 km up. It is best seen from lower latitudes.

@@ -1,0 +1,11 @@
+const { contextBridge, ipcRenderer } = require("electron");
+const call = (name) => async (...a) => { const r = await ipcRenderer.invoke(name, ...a); if (!r.ok) throw new Error(r.error); return r.value; };
+const on = (name) => (fn) => ipcRenderer.on(name, (_e, d) => fn(d));
+contextBridge.exposeInMainWorld("ecliptic", {
+  connectDemo: call("connectDemo"), disconnectDemo: call("disconnectDemo"), sendDemo: call("sendDemo"), demoStand: call("demoStand"), demoFit: call("demoFit"),
+  satellites: call("satellites"), skyPhoto: call("skyPhoto"),
+  windows: process.platform === "win32", locate: call("locate"), portProblem: call("portProblem"), openSettings: call("openSettings"),
+  firmwareInfo: call("firmwareInfo"), firmwareImages: call("firmwareImages"), updateImage: call("updateImage"),
+  saveText: call("saveText"), openText: call("openText"), choosePort: (id) => ipcRenderer.send("port", id), chooseMount: (id) => ipcRenderer.send("mount", id),
+  onLine: on("line"), onPorts: on("ports"), onMounts: on("mounts"),
+});

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Hadley Ecliptic</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button id="aboutBtn" title="About this app and credits"><img class="logo" src="icon-small.svg" alt="About Hadley Ecliptic" width="30" height="30"></button>
+  <h1>Hadley Ecliptic</h1>
+  <nav>
+    <button data-view="sky" class="on">Sky</button>
+    <button data-view="align">Align</button>
+    <button data-view="setup">Setup</button>
+    <button data-view="settings">Settings</button>
+    <button data-view="diag">Diagnostics</button>
+  </nav>
+  <div id="state" class="state"><i></i><span id="stateText">Not connected</span></div>
+  <div class="sunswitch" title="Slide it over only with a proper solar filter over the front of the telescope"><span>Sun filter</span><div id="sunSlide" role="switch" tabindex="0" aria-checked="false" aria-label="Sun filter is on the telescope"><i></i></div></div>
+  <button id="linkBtn" class="primary">Connect</button>
+  <button id="redBtn" title="Red screen, keeps your eyes adapted to the dark">Night</button>
+  <button id="stopBtn" class="stop" title="Stop all movement (Esc)">STOP</button>
+  <div id="sunWarn" role="alert" hidden><b>Sun filter on.</b> The app no longer keeps the telescope away from the Sun. Check that a solar filter covers the whole front of the tube, and cover the finder.</div>
+</header>
+<div id="notice" hidden><span></span><div></div></div>
+<main>
+  <section id="sky" class="view on">
+    <div class="mapwrap"><canvas id="map"></canvas><div class="mapbar"><span><button data-m="real" title="The sky as it looks from where you are">Real sky</button><button data-m="chart" title="All stars at full strength, also those below the horizon">Chart</button></span><span aria-label="Look toward"><button data-a="0">N</button><button data-a="90">E</button><button data-a="180">S</button><button data-a="270">W</button><button data-a="up">Up</button></span><details class="layers"><summary>Show</summary><div id="layerList"></div></details></div><div id="mapinfo" class="mapinfo"></div><div id="follow" hidden></div></div>
+    <aside>
+      <div id="object"></div>
+      <div id="sideTabs" class="tabs"><button data-t="find" class="on">Find</button><button data-t="events">Events</button></div>
+      <div id="findPane" class="pane">
+        <div class="find">
+          <input id="search" type="search" placeholder="Find a star, planet, M 42, NGC 7000" autocomplete="off" spellcheck="false">
+          <div id="chips"></div>
+        </div>
+        <ul id="list"></ul>
+      </div>
+      <div id="eventPane" class="pane" hidden></div>
+      <div id="padSky" class="card"></div>
+    </aside>
+  </section>
+  <section id="align" class="view">
+    <div class="mapwrap"><canvas id="amap"></canvas><div class="mapbar" id="amapbar"></div><div id="amapinfo" class="mapinfo"></div><div id="orient" hidden></div></div>
+    <aside class="wide">
+      <div id="alignTabs" class="tabs"></div>
+      <div id="alignMain"></div>
+      <div id="padAlign" class="card"></div>
+    </aside>
+  </section>
+  <section id="setup" class="view"><div class="page" id="setupMain"></div></section>
+  <section id="settings" class="view"><div class="page" id="settingsMain"></div></section>
+  <section id="diag" class="view"><div class="page" id="diagMain"></div></section>
+</main>
+<dialog id="dlg"></dialog>
+<div id="toasts" role="status"></div>
+<!-- Night mode: brightness of every pixel shown in red only. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="redonly" color-interpolation-filters="sRGB"><feColorMatrix values=".32 .5 .13 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter></svg>
+<script src="app.js"></script>
+</body>
+</html>
