@@ -15,7 +15,8 @@ New-Item -ItemType Directory -Force "$env:APPDATA\Hadley Astra\online" | Out-Nul
 Check "installs" ((Run $Setup) -eq 0)
 Check "program is there" (Test-Path $exe)
 foreach ($l in $links) { Check "shortcut $l" ((New-Object -ComObject WScript.Shell).CreateShortcut($l).TargetPath -eq $exe) }
-Check "listed in Windows settings, version $((Get-ItemProperty $key).DisplayVersion)" ((Get-ItemProperty $key).DisplayVersion -eq (Get-Item $exe).VersionInfo.ProductVersion)
+$listed = (Get-ItemProperty $key).DisplayVersion; $built = (Get-Item $exe).VersionInfo.ProductVersion
+Check "listed in Windows settings as version $listed, the program says $built" ($listed -and $built.Trim() -match "^$([regex]::Escape($listed))(\.0)?$")
 Check "licence files are there" ((Test-Path "$dir\LICENSE.txt") -and (Test-Path "$dir\THIRD_PARTY_NOTICES.txt"))
 
 Start-Process $exe
