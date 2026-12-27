@@ -64,17 +64,6 @@ jobs:
       - name: Try the app on it
         run: node app/scripts/try-android.mjs out/app-debug.apk shots
         timeout-minutes: 10
-      - name: TEMPORARY print the screenshots
-        if: always()
-        run: |
-          pip install --break-system-packages -q pillow
-          python3 -c "
-          import glob,io,base64
-          from PIL import Image
-          for f in sorted(glob.glob('shots/*.png')):
-              i=Image.open(f).convert('RGB'); i.thumbnail((900,900)); o=io.BytesIO(); i.save(o,'JPEG',quality=80); print('@S'+f[6:-4]+' '+base64.b64encode(o.getvalue()).decode())
-          "
-          tail -20 emulator.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "phone-${{ matrix.api }}", path: "shots", retention-days: 14 }

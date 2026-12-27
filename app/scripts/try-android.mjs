@@ -48,7 +48,7 @@ feel("0:6.94:-6.94", "0:-12.7:-43.8"); await sleep(4000); const tipped = (await 
 // An emulator's Wi-Fi sometimes comes up dead. Then it starts again, or the connection goes the usual way.
 const reaches = () => { try { sh("ping", "-I", "wlan0", "-c", "1", "-W", "2", "10.0.2.2"); return true; } catch { return false; } };
 for (let i = 0; i < 3 && !reaches(); i++) { console.log("the emulator's Wi-Fi does not work"); sh("svc", "wifi", "disable"); await sleep(3000); if (i < 2) { sh("svc", "wifi", "enable"); await sleep(15000); } }
-const demo = new DemoCamera({ ask: 200 }), drawing = demo.photo; demo.photo = Buffer.concat([drawing, Buffer.alloc(24e6, 7)]); const server = net.createServer((s) => demo.meet(s)).listen(15740, "127.0.0.1");
+const demo = new DemoCamera({ ask: 200 }), drawing = demo.photo; demo.photo = Buffer.concat([drawing, Buffer.alloc(24e6, 7)]); const server = net.createServer({ noDelay: true }, (s) => demo.meet(s)).listen(15740, "127.0.0.1");
 await js(`window.cam = {}; ecliptic.cameraConnect("eos-250d", "10.0.2.2").then(() => (cam.ok = true), (e) => (cam.error = e.message)); 0`);
 await until("the camera connects over the network", "cam.ok || (cam.error && Promise.reject(new Error(cam.error)))", 30000); console.log("camera", await js("cam.error"));
 await press('nav [data-view="sky"]'); await press('#sideTabs [data-t="camera"]'); await js("ecliptic.cameraLive(true)"); demo.photo = drawing; await until("live view arrives", `ecliptic.cameraFrame().then((f) => f && f.jpeg.length > 1000)`); await sleep(1500); shot("4-camera"); await js("ecliptic.cameraLive(false)"); demo.photo = Buffer.concat([drawing, Buffer.alloc(24e6, 7)]);
