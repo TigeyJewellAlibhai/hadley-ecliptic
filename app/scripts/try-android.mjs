@@ -23,9 +23,12 @@ const press = (q) => js(`document.querySelector(${JSON.stringify(q)}).click()`),
 
 adb("install", "-r", "-g", apk); const sdk = +sh("getprop", "ro.build.version.sdk"); try { adb("root"); await sleep(2500); adb("wait-for-device"); } catch { /* a real phone */ }
 sh("settings", "put", "system", "screen_off_timeout", "600000"); adb("emu", "geo", "fix", "8.54", "47.37"); sh("logcat", "-c");
+// Without "demo", a WebView that is too old only gets a message. With it, a debug build goes on, so that the Java side can be tried on old versions as well.
+sh("am", "start", "-W", "-n", `${APP}/hadley.ecliptic.MainActivity`); await join(); const chrome = +(await js("navigator.userAgent")).match(/Chrome\/(\d+)/)[1]; await sleep(2500); shot("0-first-start");
+check(((await js("document.title")) === "Update needed") === chrome < 105, `the first page is right for WebView ${chrome}`); ws.close(); sh("am", "force-stop", APP); await sleep(1000);
 sh("am", "start", "-W", "-n", `${APP}/hadley.ecliptic.MainActivity`, "--ez", "demo", "true"); await join();
 console.log("Android", sdk, await js("navigator.userAgent"));
-await until("the demo mount connects", `/Ready/.test(document.querySelector("#stateText").textContent)`); shot("1-start");
+await until("the demo mount connects", `/Ready/.test(document.querySelector("#stateText").textContent)`); await sleep(1500); shot("1-start");
 check(/isForeground=true/.test(sh("dumpsys", "activity", "services", APP)), "it keeps going in the foreground service");
 
 // ---- location

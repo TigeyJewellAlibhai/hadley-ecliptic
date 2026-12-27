@@ -66,15 +66,20 @@ final class Net {
 
     private final class Tcp {
         final int id; private volatile Socket socket; private volatile boolean closed; private final ExecutorService out = Executors.newSingleThreadExecutor();
-        private final Semaphore room = new Semaphore(24); // pieces on their way to the page, so that a large file does not fill the memory
+        private final Semaphore room = new Semaphore(4); // pieces on their way to the page, so that a large file does not fill the memory
         Tcp(int id) { this.id = id; }
         void run(String host, int port) {
             boolean open = false;
             try {
                 Network n = wifi; Socket s = socket = n != null ? n.getSocketFactory().createSocket() : new Socket(); if (closed) { s.close(); return; }
                 s.setTcpNoDelay(true); s.setKeepAlive(true); s.connect(new InetSocketAddress(InetAddress.getByName(host), port), 10000); open = true; page.event("tcp", id, "open");
-                InputStream in = s.getInputStream(); byte[] b = new byte[65536];
-                for (int size; (size = in.read(b)) >= 0; ) { room.acquire(); page.event(v -> room.release(), "tcp", id, "data", Page.text(b, size)); }
+                InputStream in = s.getInputStream(); byte[] b = new byte[393216];
+                for (int size; (size = in.read(b)) >= 0; ) {
+                    // Each piece costs the page some time, however small it is. What comes in while it is busy goes over together.
+                    room.acquire();
+                    for (int more; size < b.length && in.available() > 0 && (more = in.read(b, size, b.length - size)) > 0; ) size += more;
+                    page.event(v -> room.release(), "tcp", id, "data", Page.text(b, size));
+                }
                 finish("close", null, null);
             } catch (IOException | InterruptedException e) { finish("error", String.valueOf(e.getMessage()), code(e, open)); }
         }

@@ -14,14 +14,14 @@ const plugin = {
 async function build(to = out) {
   fs.rmSync(to, { recursive: true, force: true }); fs.mkdirSync(to, { recursive: true }); require("./notices.js");
   await require("esbuild").build({
-    entryPoints: [at("android/entry.js")], bundle: true, format: "iife", target: "chrome113", minifySyntax: true, loader: { ".json": "json", ".txt": "text" }, alias: SHIMS, define: { __dirname: '"/www"', global: "globalThis" }, inject: [at("android/globals.js")],
+    entryPoints: [at("android/entry.js")], bundle: true, format: "iife", target: "chrome83", minifySyntax: true, loader: { ".json": "json", ".txt": "text" }, alias: SHIMS, define: { __dirname: '"/www"', global: "globalThis" }, inject: [at("android/globals.js")],
     plugins: [plugin], outfile: path.join(to, "app.js"), logLevel: "warning",
   });
   // The demo mount is WebAssembly, which needs its own word in the security policy.
-  const html = words(fs.readFileSync(at("src/index.html"), "utf8")).replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'").replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">').replace("<html ", '<html class="android" ').replace('<link rel="stylesheet" href="style.css">', '<link rel="stylesheet" href="style.css">\n<link rel="stylesheet" href="phone.css">');
+  const html = words(fs.readFileSync(at("src/index.html"), "utf8")).replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'").replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">').replace("<html ", '<html class="android wait" ').replace('<link rel="stylesheet" href="style.css">', '<link rel="stylesheet" href="style.css">\n<link rel="stylesheet" href="phone.css">');
   if (!/wasm-unsafe-eval[\s\S]*viewport|viewport[\s\S]*wasm-unsafe-eval/.test(html) || !html.includes("phone.css")) throw new Error("index.html has changed. Look at build-android.js");
   fs.writeFileSync(path.join(to, "index.html"), html);
-  for (const [from, name] of [["src/style.css", "style.css"], ["android/phone.css", "phone.css"], ["assets/icon-small.svg", "icon-small.svg"], ["sim/mount.wasm", "mount.wasm"], ["sim/photo.jpg", "photo.jpg"], ["firmware/manifest.json", "firmware/manifest.json"], ...["esp32", "esp32s3"].map((b) => [`firmware/${b}/firmware.bin`, `firmware/${b}/firmware.bin`]), ["../THIRD_PARTY_NOTICES.txt", "notices.txt"]]) { fs.mkdirSync(path.dirname(path.join(to, name)), { recursive: true }); fs.copyFileSync(at(from), path.join(to, name)); }
+  for (const [from, name] of [["src/style.css", "style.css"], ["android/phone.css", "phone.css"], ["android/old.html", "old.html"], ["assets/icon-small.svg", "icon-small.svg"], ["sim/mount.wasm", "mount.wasm"], ["sim/photo.jpg", "photo.jpg"], ["firmware/manifest.json", "firmware/manifest.json"], ...["esp32", "esp32s3"].map((b) => [`firmware/${b}/firmware.bin`, `firmware/${b}/firmware.bin`]), ["../THIRD_PARTY_NOTICES.txt", "notices.txt"]]) { fs.mkdirSync(path.dirname(path.join(to, name)), { recursive: true }); fs.copyFileSync(at(from), path.join(to, name)); }
   fs.cpSync(at("data/pictures"), path.join(to, "pictures"), { recursive: true });
 }
 module.exports = { build, words };

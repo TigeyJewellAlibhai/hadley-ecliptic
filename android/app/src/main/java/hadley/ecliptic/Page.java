@@ -47,6 +47,7 @@ import org.json.JSONObject;
 @SuppressLint({"StaticFieldLeak", "MissingPermission"}) // the page only ever holds the window that shows it, and permissions are asked for first
 final class Page {
     static final String HOST = "appassets.androidplatform.net"; // a name that Android keeps for this. Nothing goes over the network
+    private static final int OLDEST = 105; // the first version of the WebView that lays the pages out correctly
     static final String TAG = "HadleyEcliptic";
     private static Page it;
     static Page get(MainActivity a, boolean demo) { if (it == null) it = new Page(a, demo); return it; }
@@ -99,7 +100,9 @@ final class Page {
                 v.destroy(); return true;
             }
         });
-        web.loadUrl("https://" + HOST + "/index.html" + (demo ? "#demo" : ""));
+        String version = String.valueOf(WebSettings.getDefaultUserAgent(app)).replaceAll("(?s).*Chrome/(\\d+).*", "$1");
+        boolean old = version.matches("\\d{1,4}") && Integer.parseInt(version) < OLDEST && !(BuildConfig.DEBUG && demo);
+        web.loadUrl("https://" + HOST + (old ? "/old.html" : "/index.html") + (demo ? "#demo" : ""));
     }
 
     void attach(MainActivity a) { window = a; around.setBaseContext(a); a.night(night); a.awake(awake); }
