@@ -13,7 +13,7 @@ const fs = require("fs"), path = require("path"), root = path.join(__dirname, ".
   fs.renameSync(path.join(out, "LICENSE"), path.join(out, "LICENSE.electron.txt"));
   fs.copyFileSync(path.join(root, "../LICENSE"), path.join(out, "LICENSE.txt")); fs.copyFileSync(path.join(root, "../THIRD_PARTY_NOTICES.txt"), path.join(out, "THIRD_PARTY_NOTICES.txt"));
   fs.rmSync(path.join(out, "resources", "default_app.asar"), { force: true });
-  for (const f of ["main.js", "online.js", "preload.js", "locate.ps1", "dist", "firmware", "sim"]) fs.cpSync(path.join(root, f), path.join(app, f), { recursive: true });
+  for (const f of ["main.js", "online.js", "preload.js", "locate.ps1", "dist", "firmware", "sim", "camera"]) fs.cpSync(path.join(root, f), path.join(app, f), { recursive: true });
   const { name, productName, version: v, main } = require("../package.json");
   fs.writeFileSync(path.join(app, "package.json"), JSON.stringify({ name, productName, version: v, main }));
   console.log("ready:", out);

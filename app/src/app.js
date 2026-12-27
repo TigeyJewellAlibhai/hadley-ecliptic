@@ -14,6 +14,7 @@ import { makeFollow } from "./follow.js";
 import { KEEP, gap, makeSunGuard } from "./sunsafe.js";
 import { makeSlider } from "./slider.js";
 import { creditsPage } from "./credits.js";
+import { makeCamera } from "./camera.js";
 import about from "../package.json" with { type: "json" };
 
 const $ = (q, r = document) => r.querySelector(q), api = window.ecliptic;
@@ -419,7 +420,7 @@ document.querySelectorAll("aside").forEach((el) => {
   grip.onpointerup = grip.onpointercancel = () => { from = null; grip.classList.remove("on"); };
   grip.ondblclick = () => set(0);
 });
-function side(tab) { st.side = tab; document.querySelectorAll("#sideTabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab)); $("#findPane").hidden = tab !== "find"; $("#eventPane").hidden = tab !== "events"; if (tab === "events") drawEvents(); }
+function side(tab) { st.side = tab; document.querySelectorAll("#sideTabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab)); $("#findPane").hidden = tab !== "find"; $("#eventPane").hidden = tab !== "events"; $("#cameraPane").hidden = tab !== "camera"; if (tab === "events") drawEvents(); if (tab === "camera") camera.draw(); }
 let eventList = null;
 async function drawEvents() {
   const el = $("#eventPane"), t = now(), p = place(), key = `${p.lat.toFixed(1)},${p.lon.toFixed(1)},${Math.floor(t / 3600000)},${sats.at}`;
@@ -497,9 +498,9 @@ const render = {
     ({ orient: alignOrient, align: alignStep, list: alignList })[tab](el, { n, m, on, lost, resume });
     refreshSky(amap); render.links();
   },
-  setup() { drawSetup(); }, settings() { drawSettings(); }, diag() { drawDiag(); },
+  setup() { drawSetup(); }, settings() { drawSettings(); }, camera() { camera.draw(); }, diag() { drawDiag(); },
 };
-function show(v) { document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === v)); document.querySelectorAll(".view").forEach((s) => s.classList.toggle("on", s.id === v)); st.view = v; if (v === "sky") { refreshSky(map); render.list(); } else render[v](); render.state(); render.links(); }
+function show(v) { document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === v)); document.querySelectorAll(".view").forEach((s) => s.classList.toggle("on", s.id === v)); st.view = v; if (v === "sky") { refreshSky(map); render.list(); camera.draw(); } else render[v](); render.state(); render.links(); }
 
 // ---------------------------------------------------------------- settings shared by Setup and Settings
 function presets(mount, lat) {
@@ -928,6 +929,9 @@ api.onPorts(async (ports) => {
 function log(l) { l.t = new Date().toLocaleTimeString([], { hour12: false }); st.log.push(l); if (st.log.length > 3000) st.log.shift(); addLog(l); }
 link.addEventListener("log", (e) => log(e.detail));
 link.addEventListener("closed", (e) => { jogTimer && clearInterval(jogTimer); jogTimer = null; letGo = false; st.status = null; casing.reset(); halt(); toldBlind = false; reach.reset(); toast(e.detail, true); render.state(); if (st.view !== "sky" && !st.busy) show(st.view); render.links(); if (st.device && !st.busy && !st.retry) reconnect(st.device); });
+
+// ---------------------------------------------------------------- camera
+const camera = makeCamera({ $, api, esc, store, attempt, toast, confirmBox, show, view: () => st.view, tabOpen: side });
 
 // ---------------------------------------------------------------- start
 $("nav").onclick = (e) => e.target.dataset.view && show(e.target.dataset.view);

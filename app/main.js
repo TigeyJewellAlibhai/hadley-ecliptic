@@ -1,8 +1,9 @@
 // Electron main process: window, device choosers, Windows location, firmware files and the demo mount.
 // The Bluetooth and USB links themselves run in the window (src/link.js), through Chromium's own support.
-const { app, BrowserWindow, ipcMain, dialog, session, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, powerSaveBlocker, session, shell } = require("electron");
 const { execFile } = require("child_process"), crypto = require("crypto"), fs = require("fs"), path = require("path");
 const { DemoMount } = require("./sim/mount.js");
+const { DemoCamera } = require("./sim/camera.js"), { Camera, CAMERAS } = require("./camera/index.js"), { findCameras } = require("./camera/find.js");
 const online = require("./online.js");
 
 // The app was called Hadley Astra before 0.10. Its settings are copied once. The old folder stays as it is.
@@ -57,7 +58,31 @@ handle("skyPhoto", online.skyPhoto);
 handle("sendDemo", (line) => { if (!demo) throw new Error("Not connected"); const r = demo.handle(line); setImmediate(() => emit("line", r)); });
 handle("locate", locate);
 handle("portProblem", portProblem);
-handle("openSettings", (page) => { if (["privacy-location", "bluetooth"].includes(page)) return shell.openExternal(`ms-settings:${page}`); });
+handle("openSettings", (page) => { if (["privacy-location", "bluetooth", "network-wifi"].includes(page)) return shell.openExternal(`ms-settings:${page}`); });
+// The camera is on the network, so its connection runs here and not in the window. While it takes pictures the computer stays awake.
+let camera = null, demoCamera = null, awake = null;
+const endDemoCamera = () => { demoCamera?.stop(); demoCamera = null; };
+const theCamera = () => {
+  if (camera) return camera;
+  camera = new Camera({ file: path.join(app.getPath("userData"), "camera.json"), folder: path.join(app.getPath("pictures"), "Hadley Ecliptic") });
+  camera.on("state", (s) => {
+    const working = !!(s.run || s.busy || s.copying); if (working && awake === null) awake = powerSaveBlocker.start("prevent-app-suspension"); else if (!working && awake !== null) { powerSaveBlocker.stop(awake); awake = null; }
+    if (s.phase === "off") endDemoCamera();
+    emit("camera", s);
+  });
+  camera.on("lost", (text) => emit("cameraLost", text));
+  return camera;
+};
+handle("cameraKinds", () => Object.entries(CAMERAS).map(([id, c]) => ({ id, name: c.name })));
+handle("cameraState", () => theCamera().state());
+handle("cameraFind", () => findCameras());
+handle("cameraConnect", (kind, host) => theCamera().connect({ kind: String(kind), host: String(host).trim() }));
+handle("cameraDemo", async (kind) => { const c = theCamera(); if (c.state().phase !== "off") throw new Error("Disconnect the camera first"); demoCamera = new DemoCamera(); await c.connect({ kind: String(kind), host: "127.0.0.1", port: await demoCamera.start(), demo: true }); });
+handle("cameraDisconnect", () => theCamera().disconnect());
+handle("cameraSet", (key, value) => theCamera().set(String(key), String(value)));
+handle("cameraShoot", (how) => theCamera().shoot(how || {}));
+handle("cameraStop", () => theCamera().stop());
+handle("cameraFolder", async () => { const f = theCamera().folder; fs.mkdirSync(f, { recursive: true }); const e = await shell.openPath(f); if (e) throw new Error(e); });
 const manifest = () => JSON.parse(fs.readFileSync(path.join(FW_DIR, "manifest.json"), "utf8"));
 handle("firmwareInfo", manifest);
 handle("firmwareImages", (board) => manifest().boards[board].map((i) => {
@@ -111,4 +136,5 @@ app.whenReady().then(() => {
   win.webContents.on("before-input-event", (_e, i) => { if (i.type === "keyDown" && i.key === "F12") win.webContents.toggleDevTools(); });
   win.loadFile("dist/index.html", process.argv.includes("--demo") ? { hash: "demo" } : {});
 });
-app.on("window-all-closed", () => { stopDemo(); app.quit(); });
+// A camera that is left without a goodbye could keep its shutter open.
+app.on("window-all-closed", async () => { stopDemo(); try { await camera?.disconnect(); } catch { /* it is gone already */ } endDemoCamera(); app.quit(); });

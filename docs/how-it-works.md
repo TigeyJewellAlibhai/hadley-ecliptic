@@ -24,6 +24,8 @@ The **Align** page has three tabs. **Position** shows how to stand the mount. **
 
 **Return home**, under the hand controller, drives the scope back to its start position and stops there. The alignment is kept.
 
+**Camera setup** connects a Canon EOS 250D over Wi-Fi, in the mode that Canon made for its own EOS Utility. **Camera**, a tab on the Sky page, takes single pictures and series. The interval counts from the start of one picture to the start of the next, and when a picture takes longer, the next one follows at once. With the shutter speed on Bulb, the app times the exposure itself. Pictures are saved on the camera's card and can be copied to `Pictures\Hadley Ecliptic` as well. STOP is for the mount only and does not end a series.
+
 **Bluetooth** leaves room for a mouse or keyboard on the same computer. The mount talks to the computer about 20 times a second, and faster only while it is being updated.
 
 **Battery**: the motors use most of the power, also when they hold still. Setup, step 8, can rest them after the mount has stood still for a while. They stay on while tracking or slewing, and the position is kept, because the gearbox cannot be turned from the outside.

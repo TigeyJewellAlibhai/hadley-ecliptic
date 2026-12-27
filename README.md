@@ -22,6 +22,7 @@ No telescope yet? Press Connect, then "Try the demo mount".
 - **Tilt sensor and compass** (optional) that show live how far the mount has to be raised or turned.
 - **Keeps away from the Sun**, on the way as well as at the end, until you slide over "Sun filter".
 - **Stops by itself** when the connection is lost, and warns before the tube could touch the mount.
+- **Camera control over Wi-Fi**: single pictures and series at intervals from the Sky page, with shutter speed, ISO, picture quality and Bulb exposures of up to an hour. Made for the Canon EOS 250D, and so far tried only with the simulated camera in the app.
 - **Night mode** in red, and a layout for laptops and tablets.
 - **Following satellites**, as an experiment.
 
@@ -31,13 +32,16 @@ No telescope yet? Press Connect, then "Try the demo mount".
 | **With the sun filter on** | **Setting up** |
 | ![The Sun, with the warning bar](docs/images/sun-filter.png) | ![The Setup page](docs/images/setup.png) |
 
-The screenshots show the demo mount.
+![The Camera tab on the Sky page](docs/images/camera.png)
+
+The screenshots show the demo mount and the demo camera.
 
 ## What you need
 
 - A Windows 10 or 11 computer with Bluetooth.
 - An ESP32-S3-Nano from Waveshare, or an ESP32-WROOM board.
 - An equatorial mount with two stepper motors and step/direction drivers, such as the TB6600. The defaults are for a 175:1 gearbox, 200-step motors and 16 microsteps. All of this can be changed in the app.
+- Optional: a Canon EOS 250D (Rebel SL3, 200D II), to take pictures from the app. The Camera setup page shows how to connect it.
 - Optional: an MPU6050 tilt sensor and a GY-271 compass. Others work too.
 
 It was made for one harmonic-drive mount. Others should work with their own settings, but nobody has tried one yet.

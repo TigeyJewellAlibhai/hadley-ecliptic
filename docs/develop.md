@@ -21,6 +21,12 @@ Lines of text on USB serial (115200) or Bluetooth LE: `<id> <command> key=value 
 
 Bluetooth uses the Nordic UART service layout. One computer can be connected at a time. A Bluetooth link is locked until the computer proves that it knows the mount's code: `hello` returns a nonce, and `auth proof=` takes the SHA-256 of `<nonce>:<code>`. The link itself is not encrypted.
 
+### Cameras
+
+`app/camera` runs in the main process. `ptpip.js` is the connection (PTP/IP, TCP port 15740), `canon-eos.js` drives Canon EOS cameras in their "Remote control (EOS Utility)" mode, `find.js` looks for them on the network, and `index.js` does series and copies. To add a camera, write a driver with the same methods and give it a line in `CAMERAS`. Another EOS with that Wi-Fi mode may only need the line. `app/sim/camera.js` is the demo camera, which the tests use too.
+
+`%APPDATA%\Hadley Ecliptic\camera.log` has what was said to the camera since the last time of connecting.
+
 ## Releases
 
 GitHub Actions runs the tests and builds both firmwares, the demo mount, the Windows folder and the installer on every push, then installs, starts, updates and uninstalls the app on Windows. Publishing a release with a new tag, such as `v1.0.1`, adds the installer and the zip to it after about 15 minutes. `npm run installer` builds the installer from the Windows folder and needs [NSIS](https://nsis.sourceforge.io). The version is in `app/package.json`, and that of the firmware in `firmware/src/protocol.h`.

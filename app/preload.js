@@ -7,5 +7,7 @@ contextBridge.exposeInMainWorld("ecliptic", {
   windows: process.platform === "win32", locate: call("locate"), portProblem: call("portProblem"), openSettings: call("openSettings"),
   firmwareInfo: call("firmwareInfo"), firmwareImages: call("firmwareImages"), updateImage: call("updateImage"),
   saveText: call("saveText"), openText: call("openText"), choosePort: (id) => ipcRenderer.send("port", id), chooseMount: (id) => ipcRenderer.send("mount", id),
+  cameraKinds: call("cameraKinds"), cameraState: call("cameraState"), cameraFind: call("cameraFind"), cameraConnect: call("cameraConnect"), cameraDemo: call("cameraDemo"), cameraDisconnect: call("cameraDisconnect"),
+  cameraSet: call("cameraSet"), cameraShoot: call("cameraShoot"), cameraStop: call("cameraStop"), cameraFolder: call("cameraFolder"), onCamera: on("camera"), onCameraLost: on("cameraLost"),
   onLine: on("line"), onPorts: on("ports"), onMounts: on("mounts"),
 });
