@@ -9,6 +9,7 @@ import * as N from "../src/satellites.js";
 import * as E from "../src/events.js";
 import * as I from "../src/info.js";
 import * as R from "../src/reach.js";
+import * as TB from "../src/timebar.js";
 import * as SJ from "satellite.js";
 import * as AE from "astronomy-engine";
 import { createRequire } from "node:module";
@@ -367,4 +368,10 @@ test("the way around the Sun stays clear of it", async () => {
 test("every picture has an author, a licence and its file", async () => {
   const { existsSync } = await import("node:fs"), c = JSON.parse(readFileSync(new URL("../data/pictures/credits.json", import.meta.url)));
   for (const [k, [who, licence]] of Object.entries(c)) { assert.ok(who.length > 2, k); assert.ok(I.LICENCES[licence] || ["Public domain", "Free use with credit"].includes(licence), licence); assert.ok(existsSync(new URL(`../data/pictures/${k}.webp`, import.meta.url)), k); }
+});
+
+test("the time slider moves in steps and stays within 12 hours", () => {
+  assert.equal(TB.snap(94, 10), 90); assert.equal(TB.snap(94, 60), 120); assert.equal(TB.snap(719, 60), 720); assert.equal(TB.snap(4, 10), 0);
+  assert.equal(TB.nudge(700, 60, 1), 720); assert.equal(TB.nudge(5, 10, -1), 0); assert.equal(TB.nudge(95, 10, 1), 105);
+  assert.equal(TB.aheadText(375), "6 h 15 min"); assert.equal(TB.aheadText(720), "12 h"); assert.equal(TB.aheadText(50), "50 min");
 });

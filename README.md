@@ -14,7 +14,7 @@ No telescope yet? Press Connect, then "Try the demo mount".
 
 ## Features
 
-- **Sky map** as it looks from where you are, or as a chart: 5,000 stars, 600 deep-sky objects, planets, satellites and meteor showers.
+- **Sky map** as it looks from where you are, or as a chart: 5,000 stars, 600 deep-sky objects, planets, satellites and meteor showers. A slider shows the sky up to 12 hours ahead.
 - **Goto and tracking**, with pointing corrected from two or three stars that you centre. The mount does not have to be levelled or polar aligned exactly.
 - **Information on everything you click**: numbers, a short text and a picture. It works without internet.
 - **Coming events** where you are: meteor showers, eclipses, close pairs, passes of the space stations.

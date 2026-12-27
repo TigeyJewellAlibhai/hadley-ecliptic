@@ -13,6 +13,7 @@ import { REACH, fromHome, isBeyond, makeWatch } from "./reach.js";
 import { makeFollow } from "./follow.js";
 import { KEEP, gap, makeSunGuard } from "./sunsafe.js";
 import { makeSlider } from "./slider.js";
+import { makeTimebar, clockText } from "./timebar.js";
 import { creditsPage } from "./credits.js";
 import { makeCamera } from "./camera.js";
 import { makeGallery } from "./gallery.js";
@@ -31,6 +32,8 @@ const rememberMount = (id, facts) => store.set("mounts", { ...store.get("mounts"
 const place = () => st.place || { lat: 40, lon: -75 };
 // The mount's own clock is set from this computer on connecting, so both agree.
 const now = () => new Date();
+// The time that the Sky page shows, up to 12 hours ahead. Only for showing: everything that moves, measures or protects uses now().
+const shown = () => timebar.date(), ahead = () => timebar.ahead > 0;
 
 // ---------------------------------------------------------------- small UI helpers
 function toast(text, bad) { const d = document.createElement("div"); d.textContent = text; if (bad) d.className = "err"; $("#toasts").append(d); setTimeout(() => d.remove(), bad ? 7000 : 3500); }
@@ -70,7 +73,7 @@ function search(q, t = now(), alignable = false) {
   return hit.sort((a, b) => a[0] - b[0] || (a[1].mag ?? 0) - (b[1].mag ?? 0)).slice(0, 40).map(([, o]) => ({ o, w: where(o, t) }));
 }
 function listing() {
-  const q = norm($("#search").value), t = now(), f = FILTERS[st.filter];
+  const q = norm($("#search").value), t = shown(), f = FILTERS[st.filter];
   if (q) return search(q, t);
   const rows = [];
   if (st.filter === "Satellites") return sats.list.map((o) => ({ o, w: where(o, t) })).filter(({ w }) => w.alt > 10).sort((a, b) => !!FAMOUS[b.o.sat] - !!FAMOUS[a.o.sat] || b.w.lit - a.w.lit || b.w.alt - a.w.alt);
@@ -94,7 +97,7 @@ $("#amapbar").innerHTML = $(".mapbar").innerHTML; $("#amapbar .layers").remove()
 const LAYERS = [["stars", "Stars"], ["lines", "Constellations"], ["planets", "Moon and planets"], ["galaxies", "Galaxies"], ["clusters", "Star clusters"], ["nebulae", "Nebulae"], ["sats", "Satellites"], ["showers", "Meteor showers"]];
 const layers = store.get("layers", {}), goesOnline = () => layers.online !== false;
 function refreshSky(m = st.view === "align" ? amap : map) {
-  const t = now(); m.setSky(t, place()); m.sun = S.sun(t, place());
+  const t = m === map ? shown() : now(); if (m === map) { timebar.draw(); markScope(); } m.setSky(t, place()); m.sun = S.sun(t, place());
   if (m === map) { placeSats(t); m.showers = SHOWERS.filter((s) => isActive(s, t) || st.sel === s).map((s) => ({ key: s.key, name: s.name, active: isActive(s, t), ...S.ofDate(s.ra, s.dec, t) })); }
   m.planets = S.BODIES.map((b) => ({ body: b, ...S.body(b, t, place()) }));
   const chosen = m === map ? st.sel : st.alignTarget?.o || st.alignSel;
@@ -104,9 +107,14 @@ function refreshSky(m = st.view === "align" ? amap : map) {
     if (!st.alignTarget && !st.alignSel) m.marks.push(...alignStars().slice(0, 6).map(({ w }) => ({ ra: w.ra, dec: w.dec })));
   }
   m.draw();
-  $(m === map ? "#mapinfo" : "#amapinfo").textContent = `${t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}  ${st.place ? `${Math.abs(st.place.lat).toFixed(2)}° ${st.place.lat < 0 ? "S" : "N"}, ${Math.abs(st.place.lon).toFixed(2)}° ${st.place.lon < 0 ? "W" : "E"}` : "Location not set. Set it on the Setup page."}${m.mode === "real" && m.sun.alt > -6 ? `   ${m.sun.alt > -0.8 ? "Daylight" : "Twilight"}: the stars are there but hard to see` : ""}`;
+  $(m === map ? "#mapinfo" : "#amapinfo").textContent = `${m === map ? "" : `${t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}  `}${st.place ? `${Math.abs(st.place.lat).toFixed(2)}° ${st.place.lat < 0 ? "S" : "N"}, ${Math.abs(st.place.lon).toFixed(2)}° ${st.place.lon < 0 ? "W" : "E"}` : "Location not set. Set it on the Setup page."}${m.mode === "real" && m.sun.alt > -6 ? `   ${m.sun.alt > -0.8 ? "Daylight" : "Twilight"}: the stars are there but hard to see` : ""}`;
 }
-function placeSats(t = now()) {
+// While it tracks, or goes to a star to track it, the telescope stays with that star. Otherwise the sky moves on and it keeps its direction above the ground.
+function markScope() {
+  const s = st.status, at = link.kind && s?.posKnown && s.ra != null ? { ra: s.ra, dec: s.dec } : null; amap.scope = at;
+  map.scope = at && ahead() && !["tracking", "slewing"].includes(s.state) ? { ra: S.mod360(at.ra + S.gmst(shown()) - S.gmst(now())), dec: at.dec } : at;
+}
+function placeSats(t = shown()) {
   if (layers.sats === false) { map.sats = []; return; }
   const soon = new Date(t.getTime() + 20000), toSun = S.sun(t, place()).vec;
   map.sats = sats.list.flatMap((s) => { const l = look(s, t, place(), toSun); return l && l.alt > 0 ? [{ key: s.key, name: s.name, famous: !!FAMOUS[s.sat], ra: l.ra, dec: l.dec, lit: l.lit, next: look(s, soon, place(), toSun) }] : []; });
@@ -133,7 +141,14 @@ document.addEventListener("pointerdown", (e) => { const d = $(".layers"); if (d.
 function setMapMode(mode) { map.mode = amap.mode = mode; store.set("map", mode); document.querySelectorAll(".mapbar [data-m]").forEach((b) => b.classList.toggle("on", b.dataset.m === mode)); refreshSky(); }
 function face(m, az, alt = 25) { m.view = { az, alt, fov: 90 }; m.draw(); }
 document.querySelectorAll(".mapbar").forEach((bar, i) => (bar.onclick = (e) => { const { m, a } = e.target.dataset, on = [map, amap][i]; if (m) setMapMode(m); else if (a === "up") face(on, on.view.az, 89); else if (a) face(on, +a); }));
-function select(o, centre) { st.sel = o; const p = positionOf(o, now(), place()); map.selected = p; if (centre) map.centre(p.ra, p.dec); else map.draw(); render.object(); render.list(); }
+function select(o, centre) { st.sel = o; const p = positionOf(o, shown(), place()); map.selected = p; if (centre) map.centre(p.ra, p.dec); else map.draw(); render.object(); render.list(); }
+
+// The map follows the slider at once. The list and the panel take longer to work out, so they follow when it rests.
+let mapDue = false, panelDue = null;
+const timebar = makeTimebar($("#timebar"), () => {
+  if (!mapDue) { mapDue = true; requestAnimationFrame(() => { mapDue = false; refreshSky(map); }); }
+  clearTimeout(panelDue); panelDue = setTimeout(() => { if (st.view !== "sky") return; render.list(); if (st.sel) render.object(); }, 200);
+});
 
 // ---------------------------------------------------------------- slewing
 function pointAt(o, t = now()) { const p = positionOf(o, t, place()), a = S.apparent(p.ra, p.dec, t, place()); return { ...a, dra: p.dra, ddec: p.ddec }; }
@@ -143,7 +158,7 @@ async function goTo(o) {
   if (!st.place) throw new Error("Set your location on the Setup page first");
   if (!st.status?.posKnown) throw new Error("Confirm the start position first, on the Align page");
   const t = now(), p = pointAt(o, t), sunVec = guard.danger();
-  if (p.alt < 0) throw new Error(`${o.name} is below the horizon`);
+  if (p.alt < 0) throw new Error(`${o.name} is below the horizon${ahead() && st.view === "sky" ? " right now. The map shows a later time" : ""}`);
   if (guard.tooClose(p.vec)) throw new Error(`${o.body === "Sun" ? "The app does not go to the Sun" : `${o.name} is ${S.separation(p.vec, sunVec).toFixed(0)}° from the Sun, and the app stays ${KEEP}° away from it`}. With a proper solar filter over the front of the tube, slide over "Sun filter" at the top first`);
   // The mount takes the nearest way to point there, and so does this.
   const end = L.settings(st.model, p.vec, st.cfg, st.status)[0], far = !!end && isBeyond(st.cfg, end.a1);
@@ -387,7 +402,7 @@ function alignList(el, { n, m, on, lost }) {
 const showDay = ([m, d]) => new Date(2000, m - 1, d).toLocaleDateString([], { month: "short", day: "numeric" });
 function bodyFacts(name, t) { const i = S.illumination(name, t); return { lit: i.lit, far: name === "Moon" ? `${Math.round(i.km / 1000).toLocaleString()} thousand km` : `${(i.km / 1e6).toFixed(0)} million km` }; }
 function drawSatNow() {
-  const el = $("#satNow"), l = st.sel?.sat && look(st.sel, now(), place()); if (!el) return;
+  const el = $("#satNow"), l = st.sel?.sat && look(st.sel, shown(), place()); if (!el) return;
   el.textContent = !l ? "its orbit is too old to use" : l.alt > 0 ? `${l.alt.toFixed(0)}° up, ${compass(l.az)}, ${Math.round(l.range).toLocaleString()} km away${l.lit ? ", lit by the Sun" : ", in the Earth's shadow"}` : `below the horizon, ${Math.round(l.height).toLocaleString()} km high`;
 }
 function drawPasses(o) {
@@ -443,18 +458,18 @@ async function drawEvents() {
 // ---------------------------------------------------------------- views
 const render = {
   list() {
-    const rows = listing();
-    $("#list").innerHTML = rows.length ? rows.map(({ o, w }) => `<li><button data-k="${o.key}" class="${st.sel?.key === o.key ? "on" : ""}"><b>${esc(o.name)}</b><span class="r">${w.alt < 0 ? `<span class="dim">${o.sat ? "not up" : "set"}</span>` : `${w.alt.toFixed(0)}°`}</span><small>${esc(o.sub)}</small><small class="r">${o.mag != null ? `mag ${o.mag}` : ""}</small></button></li>`).join("") : `<li class="empty">${$("#search").value ? "Nothing matches that name." : st.filter === "Satellites" ? esc(sats.at ? "None are above 10° right now." : orbitText()) : "Nothing of this kind is above 15° right now."}</li>`;
+    const rows = listing(), when = ahead() ? "then" : "right now"; $("#chips [data-f='Best now']").textContent = ahead() ? "Best then" : "Best now";
+    $("#list").innerHTML = rows.length ? rows.map(({ o, w }) => `<li><button data-k="${o.key}" class="${st.sel?.key === o.key ? "on" : ""}"><b>${esc(o.name)}</b><span class="r">${w.alt < 0 ? `<span class="dim">${o.sat ? "not up" : "set"}</span>` : `${w.alt.toFixed(0)}°`}</span><small>${esc(o.sub)}</small><small class="r">${o.mag != null ? `mag ${o.mag}` : ""}</small></button></li>`).join("") : `<li class="empty">${$("#search").value ? "Nothing matches that name." : st.filter === "Satellites" ? esc(sats.at ? `None are above 10° ${when}.` : orbitText()) : `Nothing of this kind is above 15° ${when}.`}</li>`;
   },
   object() {
     const o = st.sel, el = $("#object");
     if (!o) { el.innerHTML = '<div class="objbody dim">Choose something on the map or in the list to see what it is.</div>'; return; }
-    const w = where(o), t = now(), hm = (d) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), mag = o.mag ?? w.mag, facts = [];
-    if (o.sat) facts.push(["Now", '<span id="satNow"></span>']);
+    const t = shown(), w = where(o, t), hm = (d) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), mag = o.mag ?? w.mag, facts = [];
+    if (o.sat) facts.push([ahead() ? `At ${esc(clockText(t))}` : "Now", '<span id="satNow"></span>']);
     else {
       const r = S.riseSet(w.ra, w.dec, t, place());
       if (o.shower !== undefined) facts.push(["Active", `${showDay(o.from)} to ${showDay(o.to)}`], ["At its peak", `up to ${o.rate} an hour under a perfect sky`], ["Speed", `${o.speed} km/s`], ["Dust from", o.parent]);
-      facts.push([o.shower !== undefined ? "Area" : "Height", `${w.alt.toFixed(1)}°, ${compass(w.az)}`]);
+      facts.push([o.shower !== undefined ? "Area" : "Height", `${w.alt.toFixed(1)}°, ${compass(w.az)}${ahead() ? `, at ${clockText(t)}` : ""}`]);
       if (o.shower === undefined) facts.push(["Position", `${S.fmtRa(w.ra)}, ${S.fmtDec(w.dec)}`]);
       if (mag != null) facts.push(["Brightness", `magnitude ${(+mag).toFixed(1)}`]);
       if (o.body && o.body !== "Sun") facts.push(["Lit", `${Math.round(bodyFacts(o.body, t).lit * 100)}%`]);
@@ -467,7 +482,7 @@ const render = {
     const old = el.dataset.key === o.key ? $(".objbody", el).scrollTop : 0; el.dataset.key = o.key;
     el.innerHTML = `<div class="objbody"><div class="objtop"><div id="pic"></div><div><h3>${esc(o.name)}</h3><div class="dim small">${esc(o.sub)}</div><dl>${facts.map(([a, b]) => `<dt>${a}</dt><dd>${o.sat ? b : esc(b)}</dd>`).join("")}</dl></div></div>${o.sat ? '<div id="satPasses"></div>' : o.shower !== undefined ? '<p class="dim small">The ring on the map is where its meteors seem to come from. They cross the whole sky, so watch without a telescope.</p>' : ""}<div id="about"></div></div>${o.shower !== undefined ? "" : `<div class="objact">${o.sat ? '<button class="needlink" id="followBtn">Follow it (experimental)</button>' : `<button class="primary needlink" id="goBtn">Go to ${o.body === "Sun" ? "the Sun" : esc(o.name)}</button>`}</div>`}`;
     if ($("#goBtn")) $("#goBtn").onclick = (e) => attempt(async () => { if (await goTo(o)) toast(`Slewing to ${o.body === "Sun" ? "the Sun" : o.name}`); }, e.target);
-    if (o.sat) { drawSatNow(); drawPasses(o); $("#followBtn").onclick = (e) => attempt(() => follow.start(o), e.target); }
+    if (o.sat) { drawSatNow(); drawPasses(o); $("#followBtn").onclick = (e) => attempt(() => { timebar.reset(); return follow.start(o); }, e.target); }
     drawAbout(o); $(".objbody", el).scrollTop = old;
     render.links();
   },
@@ -479,7 +494,7 @@ const render = {
     const what = !s ? "" : s.state === "idle" ? (s.moving ? "Stopping" : { limit: "Stopped at an axis limit", "link lost": letGo ? "" : "Stopped, connection was lost" }[s.reason] || (s.motors ? "Ready" : "Ready, motors off")) : { tracking: "Tracking", slewing: "Slewing", jog: "Moving" }[s.state];
     $("#stateText").textContent = st.retry ? "Reconnecting" : !on ? "Not connected" : `${what}${s?.ra != null && s.posKnown ? `   ${S.fmtRa(s.ra)}  ${S.fmtDec(s.dec)}` : ""}`;
     $("#linkBtn").textContent = st.retry ? "Stop trying" : on ? "Disconnect" : "Connect"; $("#linkBtn").className = on || st.retry ? "" : "primary";
-    map.scope = amap.scope = on && s?.posKnown && s.ra != null ? { ra: s.ra, dec: s.dec } : null;
+    markScope();
     drawTracking();
     let text = "", acts = [];
     if (st.busy) { /* an update is running and must not be disturbed */ }
@@ -977,7 +992,7 @@ setInterval(drawClock, 1000);
 setInterval(() => { if (link.kind && st.status && !st.busy) send("time", { ms: Date.now() }, { quiet: true }).catch(() => {}); }, 600000); // keeps the mount's clock from drifting
 setInterval(() => { if (st.view === "sky" || (st.view === "align" && $("#orient").hidden)) refreshSky(); }, 2000);
 setInterval(() => { if (st.view === "sky") { render.list(); if (st.sel) render.object(); } }, 30000);
-setInterval(() => { if (st.view !== "sky") return; if (sats.list.length && layers.sats !== false) { placeSats(); if (st.sel?.sat) map.selected = positionOf(st.sel, now(), place()); map.draw(); } if (st.sel?.sat) drawSatNow(); }, 1000);
+setInterval(() => { if (st.view !== "sky") return; if (sats.list.length && layers.sats !== false) { placeSats(); if (st.sel?.sat) map.selected = positionOf(st.sel, shown(), place()); map.draw(); } if (st.sel?.sat) drawSatNow(); }, 1000);
 setInterval(() => { if (st.view === "sky" && st.side === "events") drawEvents(); }, 600000);
 setInterval(() => loadSats().catch(() => {}), 3600000);
 $("#sideTabs").onclick = (e) => { if (e.target.dataset.t) side(e.target.dataset.t); };
