@@ -18,12 +18,16 @@ import { makeTimebar, clockText } from "./timebar.js";
 import { creditsPage } from "./credits.js";
 import { makeCamera } from "./camera.js";
 import { makeGallery } from "./gallery.js";
+import { makeGyro } from "./gyro.js";
+import { makePhone } from "./phone.js";
 import about from "../package.json" with { type: "json" };
 
 const $ = (q, r = document) => r.querySelector(q), api = window.ecliptic;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => localStorage.setItem(k, JSON.stringify(v)) };
 const link = new Link();
+// The same pages run on Android (docs/develop.md). There api.phone is set, the location comes from the phone, and USB flashing stays on the computer.
+const SYSTEM = api.phone ? "the phone" : "Windows", LOCATE = api.phone ? "Use my location" : "Use Windows location";
 const st = { place: store.get("place", null), cfg: null, model: null, hello: null, status: null, obs: [], alignTarget: null, alignSel: null, alignTab: null, swap: null, sel: null, filter: "Best now", speed: 2, side: "find", pad: store.get("pad", null), log: [], usbPort: null, device: null, retry: null, up: 0 };
 // Until a location is set the map needs somewhere to draw from. Slewing is blocked until then.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -202,6 +206,7 @@ async function watchSun() {
   const s = st.status, hand = !!jogTimer && guard.toward(s, ...jogSpeed), found = guard.check(s, hand); if (!hand && !found) return;
   const going = hand || trip || follow.active() || s.moving || s.state !== "idle", away = gap(st.model, s, guard.danger());
   if (going) stopAll();
+  api.alert?.("Close to the Sun", `${going ? "The mount was stopped. " : ""}The telescope points ${Math.ceil(away)}° from the Sun. Cover the tube and the finder`);
   const answer = await dialog(`<h3>Close to the Sun</h3><p>${going ? "The mount was stopped. " : ""}The telescope points ${Math.ceil(away)}° from the Sun. ${going ? "" : "The Sun moves 15° an hour, so it can shine straight in. "}Cover the tube and the finder, or move away from the Sun. Never look through the telescope now.</p><div class="foot"><button data-close="">OK</button><button data-close="home">Return home</button></div>`);
   if (answer === "home") attempt(goHome);
 }
@@ -211,6 +216,7 @@ async function watchReach() {
   const s = st.status; if (!reach.check(st.cfg, s, Date.now(), follow.active() || !!trip)) return;
   const hand = !!jogTimer; if (hand) jogStop(); // a popup over a held button could miss its release
   const going = !hand && s.state !== "idle", text = `Axis 1 is ${Math.ceil(fromHome(st.cfg, s.a1))}° from home. The telescope could hit the mount. ${hand ? "The move was stopped. Look before you move further." : going ? `It is still ${s.state === "tracking" ? "tracking" : "moving"}.` : "Look before you move further."}`;
+  api.alert?.(`Axis 1 is past ${REACH}°`, text);
   const answer = await dialog(`<h3>Axis 1 is past ${REACH}°</h3><p>${esc(text)}</p><div class="foot"><button data-close="">${going ? "Keep going" : "OK"}</button><button data-close="home">Return home</button>${going ? '<button class="stop" data-close="stop">Stop</button>' : ""}</div>`);
   if (answer === "stop") stopAll(); else if (answer === "home") attempt(goHome);
 }
@@ -456,7 +462,7 @@ document.querySelectorAll("aside").forEach((el) => {
   grip.onpointerup = grip.onpointercancel = () => { from = null; grip.classList.remove("on"); };
   grip.ondblclick = () => set(0);
 });
-function side(tab) { st.side = tab; document.querySelectorAll("#sideTabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab)); $("#findPane").hidden = tab !== "find"; $("#object").hidden = tab !== "info"; if (tab === "info") render.object(); $("#eventPane").hidden = tab !== "events"; $("#cameraPane").hidden = tab !== "camera"; if (tab === "events") drawEvents(); camera.draw(); }
+function side(tab) { st.side = tab; document.querySelectorAll("#sideTabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab)); $("#findPane").hidden = tab !== "find"; $("#object").hidden = tab !== "info"; if (tab === "info") render.object(); $("#eventPane").hidden = tab !== "events"; $("#cameraPane").hidden = tab !== "camera"; if (tab === "events") drawEvents(); phone.side(); camera.draw(); }
 let eventList = null;
 async function drawEvents() {
   const el = $("#eventPane"), t = now(), p = place(), key = `${p.lat.toFixed(1)},${p.lon.toFixed(1)},${Math.floor(t / 3600000)},${sats.at}`;
@@ -514,11 +520,12 @@ const render = {
     $("#linkBtn").textContent = st.retry ? "Stop trying" : on ? "Disconnect" : "Connect"; $("#linkBtn").className = on || st.retry ? "" : "primary";
     markScope();
     drawTracking();
+    api.keep?.({ mount: on || !!st.retry, text: st.retry ? "Reconnecting to the mount" : `Mount: ${what || "connected"}` });
     let text = "", acts = [];
     if (st.busy) { /* an update is running and must not be disturbed */ }
     // Before everything else: updating needs neither a location nor a start position, and it restarts the mount.
     else if (on && s && st.oldFirmware) { text = `This app carries newer mount firmware, version ${st.oldFirmware}. Your settings and star alignment are kept, but the mount restarts.`; acts = [["Update the mount", (e) => attempt(() => updateMount(), e.target)], ["Later", () => { st.oldFirmware = false; render.state(); }]]; }
-    else if (api.windows && store.get("geo", null) === null) { text = "Get your location from Windows? It is used to work out where things are in the sky, and the app keeps it on this computer."; acts = [["Use Windows location", (e) => attempt(() => findPlace(true), e.target)], ["I'll type it in", () => { store.set("geo", "no"); render.state(); show("setup"); }]]; }
+    else if ((api.windows || api.phone) && store.get("geo", null) === null) { text = `Get your location from ${SYSTEM}? It is used to work out where things are in the sky, and the app keeps it on this computer.`; acts = [[LOCATE, (e) => attempt(() => findPlace(true), e.target)], ["I'll type it in", () => { store.set("geo", "no"); render.state(); show("setup"); }]]; }
     else if (on && !st.place) { text = "Set your location so the app can work out where things are."; acts = [["Set location", () => show("setup")]]; }
     else if (on && s && !s.posKnown && !(st.view === "align" && (st.alignTab || "orient") === "orient" && (st.model?.q !== 2 || casing.guides()))) { text = st.model?.q === 2 ? "The mount restarted. If its feet have not moved, one star brings the alignment back." : "The mount does not know where it is pointing. The Position tab helps you place it and set home."; acts = st.model?.q === 2 ? [["Open Align", () => { st.alignTab = "align"; show("align"); }]] : [["Open Position", () => { st.alignTab = "orient"; show("align"); }]]; }
     else if (on && s && s.state === "idle" && s.reason === "link lost" && !letGo) { text = "The mount stopped because the connection was lost. The alignment is kept."; acts = [["Track from here", (e) => attempt(toggleTracking, e.target)]]; }
@@ -536,7 +543,7 @@ const render = {
   },
   setup() { drawSetup(); }, settings() { drawSettings(); }, camera() { camera.draw(); }, gallery() { gallery.draw(); }, diag() { drawDiag(); },
 };
-function show(v) { document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === v)); document.querySelectorAll(".view").forEach((s) => s.classList.toggle("on", s.id === v)); st.view = v; if (v === "sky") { refreshSky(map); render.list(); } else render[v](); camera.draw(); render.state(); render.links(); }
+function show(v) { document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === v)); document.querySelectorAll(".view").forEach((s) => s.classList.toggle("on", s.id === v)); st.view = v; if (v === "sky") { refreshSky(map); render.list(); } else render[v](); phone.view(); camera.draw(); render.state(); render.links(); }
 
 // ---------------------------------------------------------------- settings shared by Setup and Settings
 function presets(mount, lat) {
@@ -577,7 +584,7 @@ async function findPlace(asked) {
   let p;
   try { p = await api.locate(); } catch (e) {
     if (!asked) return;
-    const pick = await dialog(`<h3>No location from Windows</h3><p>${esc(e.message)}. In Windows Settings, turn on "Location services", "Let apps access your location" and "Let desktop apps access your location", then try again.</p><div class="foot"><button data-close="">Type it in</button><button data-close="again">Try again</button><button class="primary" data-close="open">Open Windows Settings</button></div>`);
+    const pick = await dialog(`<h3>No location from ${SYSTEM}</h3><p>${esc(e.message)}. ${api.phone ? "Turn location on, and allow it for this app" : 'In Windows Settings, turn on "Location services", "Let apps access your location" and "Let desktop apps access your location"'}, then try again.</p><div class="foot"><button data-close="">Type it in</button><button data-close="again">Try again</button><button class="primary" data-close="open">Open ${api.phone ? "the app's settings" : "Windows Settings"}</button></div>`);
     if (pick === "again") return findPlace(true);
     if (pick === "open") { await api.openSettings("privacy-location"); return; }
     store.set("geo", store.get("geo", "no")); render.state(); show("setup"); $("#lat").focus();
@@ -587,16 +594,16 @@ async function findPlace(asked) {
   const next = { lat: +p.lat.toFixed(4), lon: +p.lon.toFixed(4), accuracy: Math.round(p.accuracy || 0), auto: true }, old = st.place;
   if (!asked && old && Math.abs(old.lat - next.lat) < 0.03 && Math.abs(S.wrap180(old.lon - next.lon)) < 0.03) return; // same place
   await setPlace(next);
-  toast(next.accuracy > 30000 ? `Location set, but Windows only knows it to about ${Math.round(next.accuracy / 1000)} km. Check it on the Setup page.` : "Location set from Windows");
+  toast(next.accuracy > 30000 ? `Location set, but ${SYSTEM} only knows it to about ${Math.round(next.accuracy / 1000)} km. Check it on the Setup page.` : `Location set from ${SYSTEM}`);
 }
 const refreshPlace = () => { if (store.get("geo", null) === "yes" && Date.now() - locatedAt > 1800000) findPlace(false).catch(() => {}); };
 
 function drawSetup() {
   const el = $("#setupMain"), c = st.cfg, on = !!link.kind, usb = link.kind === "usb", bt = link.kind === "bluetooth", p = st.place;
   el.innerHTML = `<h2>Set up the mount</h2><p>Work down the page the first time. Each step can be repeated later.</p>
-  <div class="step"><div class="num">1</div><div><h3>Load the firmware over USB</h3><p>Plug the ESP32 into this computer. This replaces OnStepX, or whatever is on the board. Turn off motor power while you do it. The app sees by itself whether it is an ESP32 or an ESP32-S3.</p><p>An ESP32-S3-Nano needs one extra step the first time: join its B1 and GND pins with a wire, press RST, take the wire off, then flash. Windows gives it a new port when you do.</p><div id="plan"></div><div class="row"><button class="primary" id="flashBtn">Flash over USB</button><label class="check"><input type="checkbox" id="erase"> Also erase saved settings</label></div><div id="flashOut" hidden><div class="bar"><i></i></div><div class="dim small" id="flashText"></div></div></div></div>
-  <div class="step ${bt ? "done" : ""}"><div class="num">2</div><div><h3>Go wireless</h3>${!on ? '<p>The app talks to the mount over Bluetooth, so this computer stays on the internet. Flashing the mount, or connecting to it once over USB, teaches this computer its Bluetooth code. After that unplug the cable, power the mount and press Connect. There is nothing to pair in Windows.</p><button id="usbBtn">Connect over USB</button>' : bt ? "<p>Connected over Bluetooth.</p>" : `<p>${usb ? "This computer now knows the mount's code. Unplug the cable, power the mount and press Connect. Another computer will ask for the code once." : "The demo mount has no Bluetooth."}</p>`}${on && link.kind !== "demo" ? `<dl><dt>Bluetooth name</dt><dd>Hadley-${esc(st.hello.hwid)}</dd><dt>Code</dt><dd><span style="user-select:all">${esc(c.code || knownMount(st.hello.hwid).code)}</span></dd></dl>` : ""}</div></div>
-  <div class="step ${p ? "done" : ""}"><div class="num">3</div><div><h3>Location and time</h3><p>${p?.auto ? `Set from Windows${p.accuracy ? `, good to about ${p.accuracy < 1000 ? `${p.accuracy} m` : `${Math.round(p.accuracy / 1000)} km`}` : ""}, and checked again each time the app starts.` : "Within a few miles is close enough. Map apps show these numbers when you right-click a place. West and south are negative."}</p>${api.windows ? '<div class="row"><button id="geoBtn" class="' + (p ? "" : "primary") + '">Use Windows location</button></div>' : ""}<div class="fields"><label><span>Latitude</span><input id="lat" value="${p ? p.lat : ""}" placeholder="40.71"></label><label><span>Longitude</span><input id="lon" value="${p ? p.lon : ""}" placeholder="-74.01"></label></div><button id="placeBtn">Save typed location</button><p style="margin-top:12px">The mount's clock is set from this computer whenever they connect. It is now <span id="clock"></span>.</p></div></div>
+  ${api.phone ? '<div class="step"><div class="num">1</div><div><h3>Load the firmware on a computer</h3><p>The first time, the mount gets its firmware over USB from the Windows app. After that, this app updates it over Bluetooth, on the Settings page.</p></div></div>' : `<div class="step"><div class="num">1</div><div><h3>Load the firmware over USB</h3><p>Plug the ESP32 into this computer. This replaces OnStepX, or whatever is on the board. Turn off motor power while you do it. The app sees by itself whether it is an ESP32 or an ESP32-S3.</p><p>An ESP32-S3-Nano needs one extra step the first time: join its B1 and GND pins with a wire, press RST, take the wire off, then flash. Windows gives it a new port when you do.</p><div id="plan"></div><div class="row"><button class="primary" id="flashBtn">Flash over USB</button><label class="check"><input type="checkbox" id="erase"> Also erase saved settings</label></div><div id="flashOut" hidden><div class="bar"><i></i></div><div class="dim small" id="flashText"></div></div></div></div>`}
+  <div class="step ${bt ? "done" : ""}"><div class="num">2</div><div><h3>Go wireless</h3>${!on && api.phone ? "<p>Power the mount and press Connect. The first time, the app asks for the mount's Bluetooth code. The Windows app shows it on its Setup page, step 2, while it is connected. There is nothing to pair in Android's settings.</p>" : !on ? '<p>The app talks to the mount over Bluetooth, so this computer stays on the internet. Flashing the mount, or connecting to it once over USB, teaches this computer its Bluetooth code. After that unplug the cable, power the mount and press Connect. There is nothing to pair in Windows.</p><button id="usbBtn">Connect over USB</button>' : bt ? "<p>Connected over Bluetooth.</p>" : `<p>${usb ? "This computer now knows the mount's code. Unplug the cable, power the mount and press Connect. Another computer will ask for the code once." : "The demo mount has no Bluetooth."}</p>`}${on && link.kind !== "demo" ? `<dl><dt>Bluetooth name</dt><dd>Hadley-${esc(st.hello.hwid)}</dd><dt>Code</dt><dd><span style="user-select:all">${esc(c.code || knownMount(st.hello.hwid).code)}</span></dd></dl>` : ""}</div></div>
+  <div class="step ${p ? "done" : ""}"><div class="num">3</div><div><h3>Location and time</h3><p>${p?.auto ? `Set from ${SYSTEM}${p.accuracy ? `, good to about ${p.accuracy < 1000 ? `${p.accuracy} m` : `${Math.round(p.accuracy / 1000)} km`}` : ""}, and checked again each time the app starts.` : "Within a few miles is close enough. Map apps show these numbers when you right-click a place. West and south are negative."}</p>${api.windows || api.phone ? '<div class="row"><button id="geoBtn" class="' + (p ? "" : "primary") + '">' + LOCATE + "</button></div>" : ""}<div class="fields"><label><span>Latitude</span><input id="lat" value="${p ? p.lat : ""}" placeholder="40.71"></label><label><span>Longitude</span><input id="lon" value="${p ? p.lon : ""}" placeholder="-74.01"></label></div><button id="placeBtn">Save typed location</button><p style="margin-top:12px">The mount's clock is set from this computer whenever they connect. It is now <span id="clock"></span>.</p></div></div>
   <div class="step"><div class="num">4</div><div><h3>Mount type</h3><p>This sets the start position and how far each axis may turn.</p><div class="fields"><label><span>Type</span><select id="mount" ${on ? "" : "disabled"}><option value="gem">Equatorial, tube on one side</option><option value="fork">Equatorial fork</option><option value="altaz">Alt-az</option></select></label></div><button id="mountBtn" class="needlink">Save mount type</button></div></div>
   <div class="step"><div class="num">5</div><div><h3>Check the motors</h3><p>Put the scope in the start position with room to move, and turn motor power on. Each test turns one axis 10° and back.</p><table>
     <tr><td><b>Axis 1</b><br><span class="dim">${eq() ? `Facing the pole, the whole scope should turn ${place().lat < 0 ? "clockwise" : "anticlockwise"} first.` : "Seen from above, the scope should turn clockwise first."}</span></td><td style="text-align:right"><button class="needlink" data-test="1">Test</button> <button class="needlink" data-rev="1">It went the wrong way</button></td></tr>
@@ -615,8 +622,7 @@ function drawSetup() {
   <div class="row"><button class="needlink primary" id="limSave">Save limits</button><button class="needlink" id="limUsual">Usual limits for this mount</button></div></div></div>`;
   const v = (id) => $(id).value.trim(), num = (id, what) => { const x = Number(v(id)); if (v(id) === "" || !Number.isFinite(x)) throw new Error(`Enter a number for ${what}`); return x; };
   if (c) $("#mount").value = c.mount;
-  drawPlan();
-  $("#flashBtn").onclick = (e) => attempt(flash, e.target);
+  if ($("#flashBtn")) { drawPlan(); $("#flashBtn").onclick = (e) => attempt(flash, e.target); }
   if ($("#usbBtn")) $("#usbBtn").onclick = (e) => attempt(connectUsb, e.target);
   if ($("#geoBtn")) $("#geoBtn").onclick = (e) => attempt(() => findPlace(true), e.target);
   drawClock();
@@ -716,7 +722,7 @@ const GROUPS = [
   ["Tilt sensor and compass", [["sda", "SDA pin", PIN], ["scl", "SCL pin", PIN]]],
   ["Identity", [["name", "Mount name"], ["mount", "Mount type", { gem: "Equatorial, tube on one side", fork: "Equatorial fork", altaz: "Alt-az" }], ["code", "Bluetooth code (8 to 32 characters)"]]],
 ];
-const fieldHtml = ([k, label, opts], v, off) => `<label data-f="${k}"><span>${label}</span>${opts ? `<select>${(opts.some(([o]) => String(o) === String(v)) ? opts : [...opts, [v, v]]).map(([o, t]) => `<option value="${esc(o)}" ${String(v) === String(o) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>` : `<input value="${esc(off ? "" : v)}" ${off ? 'disabled placeholder="connect over USB"' : ""}>`}</label>`;
+const fieldHtml = ([k, label, opts], v, off) => `<label data-f="${k}"><span>${label}</span>${opts ? `<select>${(opts.some(([o]) => String(o) === String(v)) ? opts : [...opts, [v, v]]).map(([o, t]) => `<option value="${esc(o)}" ${String(v) === String(o) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>` : `<input value="${esc(off ? "" : v)}" ${off ? `disabled placeholder="${api.phone ? "change it in the Windows app" : "connect over USB"}"` : ""}>`}</label>`;
 const driverOptions = () => DRIVERS.map(([t], i) => `<option value="${i}">${t}</option>`).join("") + '<option value="">Custom</option>';
 const fieldOf = (el, k) => $(`[data-f="${k}"] input, [data-f="${k}"] select`, el);
 function useDriver(el, i) { for (const [k, v] of Object.entries(DRIVERS[i]?.[1] || {})) fieldOf(el, k).value = v; }
@@ -845,7 +851,7 @@ async function unlock() {
       catch (e) { if (!/bluetooth code/i.test(e.message)) throw e; wrong = "That code was not right. "; st.hello = await send("hello"); }
     }
     let typed = "";
-    const ok = await dialog(`<h3>Bluetooth code for Hadley-${esc(id)}</h3><p>${wrong}This computer has not met this mount before. Connect once over USB and the app learns the code by itself, or type the code shown on the Setup page of a computer that knows it.</p><input id="code" autocomplete="off" spellcheck="false" aria-label="Bluetooth code"><div class="foot"><button data-close="">Cancel</button><button class="primary" id="codeOk">Connect</button></div>`, (d) => {
+    const ok = await dialog(`<h3>Bluetooth code for Hadley-${esc(id)}</h3><p>${wrong}This computer has not met this mount before. ${api.phone ? "Type the code that the Windows app shows on its Setup page, step 2, while it is connected to the mount" : "Connect once over USB and the app learns the code by itself, or type the code shown on the Setup page of a computer that knows it"}.</p><input id="code" autocomplete="off" spellcheck="false" aria-label="Bluetooth code"><div class="foot"><button data-close="">Cancel</button><button class="primary" id="codeOk">Connect</button></div>`, (d) => {
       const i = $("#code", d), go = () => { typed = i.value.trim(); d.close("yes"); };
       $("#codeOk", d).onclick = go; i.onkeydown = (e) => { if (e.key === "Enter") go(); }; i.focus();
     });
@@ -859,7 +865,7 @@ async function afterConnect(resumed) {
     for (let i = 0; ; i++) { try { st.hello = await send("hello", {}, { timeout: 1500 }); break; } catch (e) { if (i > 2 || !link.kind) throw e; } }
     if (!["hadley-astra", "hadley-ecliptic"].includes(st.hello.device)) throw final("That is not a Hadley mount");
     if (st.hello.proto === 2 && !st.hello.open) await unlock();
-    if (st.hello.proto !== 2) throw final("The mount's firmware does not match this app. Flash it over USB on the Setup page.");
+    if (st.hello.proto !== 2) throw final(`The mount's firmware does not match this app. ${api.phone ? "Update the mount with the Windows app of the same version" : "Flash it over USB on the Setup page"}.`);
     rememberMount(st.hello.hwid, { name: st.hello.name }); if (link.kind !== "demo") store.set("board", st.hello.board);
     const keep = st.model;
     await loadConfig();
@@ -927,7 +933,7 @@ let showMounts = null;
 api.onMounts((list) => (showMounts ? showMounts(list) : api.chooseMount("")));
 function connectDialog() {
   refreshPlace();
-  dialog(`<h3>Connect to the mount</h3><p>Turn the mount on and have it within a few metres.</p><div id="found"></div><button id="lookBtn" hidden>Look again</button><div class="foot"><button id="demoBtn">Try the demo mount</button><button id="usbDlg">Use USB</button><button data-close="">Cancel</button></div>`, (d) => {
+  dialog(`<h3>Connect to the mount</h3><p>Turn the mount on and have it within a few metres.</p><div id="found"></div><button id="lookBtn" hidden>Look again</button><div class="foot"><button id="demoBtn">Try the demo mount</button>${api.phone ? "" : '<button id="usbDlg">Use USB</button>'}<button data-close="">Cancel</button></div>`, (d) => {
     const run = (fn) => { d.close(); attempt(fn, $("#linkBtn")); }, box = $("#found", d), again = $("#lookBtn", d);
     let turn = 0;
     const look = async () => {
@@ -947,14 +953,14 @@ function connectDialog() {
         if (!d.open || mine !== turn) return;
         if (ended) { box.innerHTML = "<p>The search ended. Is the mount powered, and running this app's firmware? Another computer that is connected to it also hides it.</p>"; again.hidden = false; return; }
         const none = /not available|not supported/i.test(e.message);
-        box.innerHTML = `<p class="bad">${none ? "This computer does not seem to have Bluetooth. A small USB Bluetooth adapter adds it." : "The search stopped. Bluetooth is probably turned off."}</p>${api.windows ? '<button id="btSettings">Open Bluetooth settings</button>' : ""}`;
+        box.innerHTML = `<p class="bad">${api.phone ? esc(e.message) : none ? "This computer does not seem to have Bluetooth. A small USB Bluetooth adapter adds it." : "The search stopped. Bluetooth is probably turned off."}</p>${api.windows || api.phone ? '<button id="btSettings">Open Bluetooth settings</button>' : ""}`;
         if ($("#btSettings", d)) $("#btSettings", d).onclick = () => api.openSettings("bluetooth");
         again.hidden = false;
       } finally { clearTimeout(slow); }
     };
     again.onclick = look;
     $("#demoBtn", d).onclick = () => run(async () => { st.device = null; pretend.fitted = "both"; await link.demo(pretend.stand(pretend.alt, pretend.az, -91.5)); await afterConnect(); });
-    $("#usbDlg", d).onclick = () => run(connectUsb);
+    if ($("#usbDlg", d)) $("#usbDlg", d).onclick = () => run(connectUsb);
     look();
   }).then(() => { showMounts = null; api.chooseMount(""); });
 }
@@ -964,7 +970,7 @@ api.onPorts(async (ports) => {
 });
 function log(l) { l.t = new Date().toLocaleTimeString([], { hour12: false }); st.log.push(l); if (st.log.length > 3000) st.log.shift(); addLog(l); }
 link.addEventListener("log", (e) => log(e.detail));
-link.addEventListener("closed", (e) => { jogTimer && clearInterval(jogTimer); jogTimer = null; letGo = false; st.status = null; casing.reset(); halt(); toldBlind = false; reach.reset(); toast(e.detail, true); render.state(); if (st.view !== "sky" && !st.busy) show(st.view); render.links(); if (st.device && !st.busy && !st.retry) reconnect(st.device); });
+link.addEventListener("closed", (e) => { jogTimer && clearInterval(jogTimer); jogTimer = null; letGo = false; st.status = null; casing.reset(); halt(); toldBlind = false; reach.reset(); toast(e.detail, true); api.alert?.("Mount", e.detail); render.state(); if (st.view !== "sky" && !st.busy) show(st.view); render.links(); if (st.device && !st.busy && !st.retry) reconnect(st.device); });
 
 // ---------------------------------------------------------------- camera
 // What the telescope is on, for the label of a picture. The object it was sent to comes first, then what is bright and close. Without a position there is no label.
@@ -984,8 +990,9 @@ $("#linkBtn").onclick = () => (st.retry ? ((st.retry = null), render.state()) : 
 $("#stopBtn").onclick = stopAll;
 const showCredits = () => dialog(creditsPage(about.version, esc), (d) => d.classList.add("wide")).then(() => $("#dlg").classList.remove("wide"));
 $("#aboutBtn").onclick = showCredits;
-$("#redBtn").onclick = () => { document.body.classList.toggle("night"); store.set("night", document.body.classList.contains("night")); };
-document.body.classList.toggle("night", store.get("night", false));
+const night = (on) => { document.body.classList.toggle("night", on); store.set("night", on); api.night?.(on); };
+$("#redBtn").onclick = () => night(!document.body.classList.contains("night"));
+night(store.get("night", false));
 $("#search").oninput = render.list;
 $("#chips").innerHTML = Object.keys(FILTERS).map((f) => `<button data-f="${f}" class="${f === st.filter ? "on" : ""}">${f}</button>`).join("");
 $("#chips").onclick = (e) => { if (!e.target.dataset.f) return; st.filter = e.target.dataset.f; $("#search").value = ""; document.querySelectorAll("#chips button").forEach((b) => b.classList.toggle("on", b === e.target)); render.list(); };
@@ -1014,6 +1021,16 @@ setInterval(() => { if (st.view !== "sky") return; if (sats.list.length && layer
 setInterval(() => { if (st.view === "sky" && st.side === "events") drawEvents(); }, 600000);
 setInterval(() => loadSats().catch(() => {}), 3600000);
 $("#sideTabs").onclick = (e) => { if (e.target.dataset.t) side(e.target.dataset.t); };
+// ---------------------------------------------------------------- on a phone
+const phone = api.phone ? makePhone({ $, show, dialog, view: () => st.view, tab: () => st.side, credits: showCredits }) : { side() {}, view() {}, shut: () => false };
+if (api.phone) {
+  let field = null; const declination = () => { const p = place(), key = `${p.lat.toFixed(1)},${p.lon.toFixed(1)}`; if (field?.key !== key) field = { key, d: earthField(p, now()).declination }; return field.d; };
+  const gyro = makeGyro({ api, esc, maps: [map, amap], toast, declination, chosen: (m) => { const o = m === map ? st.sel : st.alignTarget?.o || st.alignSel; return o ? { name: o.name, ...where(o, m === map ? shown() : now()) } : null; } });
+  // Out of sight nothing is drawn, and a held arrow is let go. Tracking, a goto, the Sun watch and the pictures go on.
+  api.onAway((away) => { map.asleep = amap.asleep = away; if (away) { jogStop(); gyro.toggle(false); } else { refreshSky(); render.state(); } });
+  api.onStop(stopAll); api.onClose(() => link.close());
+  api.onBack(() => { if ($("#dlg").open) $("#dlg").close(""); else if (st.view !== "sky") show("sky"); else if (gyro.on) gyro.toggle(false); else return phone.shut(); return true; });
+}
 drawLayers(); loadSats().catch(() => {});
 for (const m of [map, amap]) face(m, place().lat < 0 ? 0 : 180);
 setMapMode(store.get("map", "real"));

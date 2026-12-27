@@ -1,0 +1,95 @@
+name: Android
+on:
+  push:
+    branches: [main, android-app]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci && npm run android
+        working-directory: app
+      # Without the key, as in a pull request, the release APK is left unsigned.
+      - name: Get the signing key
+        env: { KEYSTORE: "${{ secrets.ANDROID_KEYSTORE }}", PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" }
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+          fi
+      - name: Build
+        run: ./gradlew --no-daemon lintRelease assembleRelease assembleDebug
+        working-directory: android
+      - run: |
+          mkdir out && cp android/app/build/outputs/apk/debug/app-debug.apk out/
+          cp android/app/build/outputs/apk/release/app-release.apk out/Hadley-Ecliptic.apk || cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/Hadley-Ecliptic-unsigned.apk
+      - name: TEMPORARY print the unsigned APK
+        run: |
+          base64 -w 8000 out/Hadley-Ecliptic-unsigned.apk | sed 's/^/@A/'
+          sha256sum out/*
+      - uses: actions/upload-artifact@v4
+        with: { name: Hadley-Ecliptic-android, path: out, compression-level: 0, retention-days: 14 }
+
+  phone:
+    needs: apk
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ api: 35, image: google_apis }, { api: 30, image: google_apis }] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: Hadley-Ecliptic-android, path: out }
+      - name: Start an emulated phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"; echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          IMAGE="system-images;android-${{ matrix.api }};${{ matrix.image }};x86_64"
+          yes | sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null
+          echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_5
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Try the app on it
+        run: node app/scripts/try-android.mjs out/app-debug.apk shots
+        timeout-minutes: 10
+      - name: TEMPORARY print the screenshots
+        if: always()
+        run: |
+          pip install --break-system-packages -q pillow
+          python3 -c "
+          import glob,io,base64
+          from PIL import Image
+          for f in sorted(glob.glob('shots/*.png')):
+              i=Image.open(f).convert('RGB'); i.thumbnail((900,900)); o=io.BytesIO(); i.save(o,'JPEG',quality=80); print('@S'+f[6:-4]+' '+base64.b64encode(o.getvalue()).decode())
+          "
+          tail -20 emulator.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "phone-${{ matrix.api }}", path: "shots", retention-days: 14 }
+
+  release:
+    needs: phone
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: Hadley-Ecliptic-android }
+      - name: Add the signed APK to the release
+        run: |
+          if [ ! -f Hadley-Ecliptic.apk ]; then echo "::warning::No signing key in the repository's secrets, so there is no APK in this release"; exit 0; fi
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Hadley Ecliptic ${GITHUB_REF_NAME#v}" --generate-notes || sleep 5
+          gh release upload "$GITHUB_REF_NAME" Hadley-Ecliptic.apk --clobber

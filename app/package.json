@@ -1,7 +1,7 @@
 {
   "name": "hadley-ecliptic",
   "productName": "Hadley Ecliptic",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Sky navigation, alignment, setup and flashing for the Hadley harmonic mount",
   "main": "main.js",
   "license": "MIT",
@@ -12,6 +12,7 @@
     "demo": "npm run build && electron . --demo",
     "test": "node --test",
     "package:win": "npm run build && node scripts/package-win.js",
+    "android": "node scripts/build-android.js",
     "installer": "node scripts/installer.js"
   },
   "dependencies": {
@@ -21,8 +22,11 @@
     "satellite.js": "6.0.2"
   },
   "devDependencies": {
+    "buffer": "6.0.3",
     "electron": "45.8.2",
     "esbuild": "^0.28.0",
+    "events": "3.3.0",
+    "path-browserify": "1.0.1",
     "resedit": "^2.0.3"
   }
 }

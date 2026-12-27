@@ -1,0 +1,33 @@
+plugins { id "com.android.application" }
+
+// The version is that of the computer app: 1.2.3 becomes version code 10203.
+def version = new groovy.json.JsonSlurper().parse(rootProject.file("../app/package.json")).version
+def code = version.tokenize(".").collect { it as int }.with { it[0] * 10000 + it[1] * 100 + it[2] }
+
+android {
+    namespace "hadley.ecliptic"
+    compileSdk 35
+    defaultConfig {
+        applicationId "io.github.tigeyjewellalibhai.hadleyecliptic"
+        minSdk 26
+        targetSdk 35
+        versionCode code
+        versionName version
+    }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    signingConfigs {
+        // Every release has to be signed with the same key, or it does not install over the one before. The key is never in the repository.
+        if (System.getenv("ANDROID_KEYSTORE_FILE")) release {
+            storeFile file(System.getenv("ANDROID_KEYSTORE_FILE")); storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias "hadley-ecliptic"; keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix ".debug" }
+        release { signingConfig signingConfigs.findByName("release") }
+    }
+    lint { disable "SetJavaScriptEnabled", "OldTargetApi" }
+}
+
+tasks.named("preBuild") { doFirst { if (!file("src/main/assets/www/index.html").exists()) throw new GradleException("Run this first: cd app && npm ci && npm run android") } }

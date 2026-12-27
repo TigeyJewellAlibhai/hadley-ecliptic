@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+*.jks
+*.keystore
+# Made by app/scripts/build-android.js
+app/src/main/assets/

@@ -2,13 +2,15 @@
 
 # Hadley Ecliptic
 
-Firmware and Windows software that turn a [Hadley telescope](https://www.printables.com/model/224383-astronomical-telescope-hadley-an-easy-assembly-hig) on a motorised equatorial mount into a goto telescope. Pick something on the sky map, press Go, and the mount finds it and follows it. The laptop talks to the mount over Bluetooth, and the app also flashes and sets up the electronics.
+Firmware and software for Windows and Android that turn a [Hadley telescope](https://www.printables.com/model/224383-astronomical-telescope-hadley-an-easy-assembly-hig) on a motorised equatorial mount into a goto telescope. Pick something on the sky map, press Go, and the mount finds it and follows it. The laptop or phone talks to the mount over Bluetooth, and the Windows app also flashes the electronics.
 
 ![The Sky page, with the telescope on the Andromeda Galaxy](docs/images/sky.png)
 
 **[Download the latest version](../../releases/latest)**: open `Hadley-Ecliptic-setup.exe`, which installs the app with a Start menu entry and an uninstaller. It needs no administrator. If you would rather not install anything, unpack `Hadley-Ecliptic-windows.zip` and open `Hadley Ecliptic.exe` in it. Both use the same settings.
 
 Windows may warn about an unknown publisher, because the program is not signed: choose More info, then Run anyway. To update, close the app and run the new installer. Settings and alignments are kept, also when you uninstall. They are in `%APPDATA%\Hadley Ecliptic`.
+
+**On Android** 8 or newer, open `Hadley-Ecliptic.apk` from the same page on the phone and allow the browser to install apps. See [the Android app](docs/android.md).
 
 No telescope yet? Press Connect, then "Try the demo mount".
 
@@ -25,7 +27,8 @@ No telescope yet? Press Connect, then "Try the demo mount".
 - **Stops by itself** when the connection is lost, and warns before the tube could touch the mount.
 - **Camera control over Wi-Fi**: single pictures and series at intervals from the Sky page, with shutter speed, ISO, picture quality and Bulb exposures of up to an hour. A large live view, with 5× and 10× zoom, helps with framing and focusing. Made for the Canon EOS 250D.
 - **Gallery**: pictures are saved on the computer, in a folder of your choice, and labelled with the star or object that the telescope is on.
-- **Night mode** in red, and a layout for laptops and tablets.
+- **On a phone, the sky follows where you point it**, like a window. An arrow leads to the object you chose.
+- **Night mode** in red, and layouts for laptops, tablets and phones.
 - **Following satellites**, as an experiment.
 
 | Aligning on a star | Placing the mount |
@@ -40,7 +43,7 @@ The screenshots show the demo mount and the demo camera.
 
 ## What you need
 
-- A Windows 10 or 11 computer with Bluetooth.
+- A Windows 10 or 11 computer with Bluetooth. After the first setup, an Android phone will do.
 - An ESP32-S3-Nano from Waveshare, or an ESP32-WROOM board.
 - An equatorial mount with two stepper motors and step/direction drivers, such as the TB6600. The defaults are for a 175:1 gearbox, 200-step motors and 16 microsteps. All of this can be changed in the app.
 - Optional: a Canon EOS 250D (Rebel SL3, 200D II), to take pictures from the app. The Camera setup page shows how to connect it.
@@ -59,6 +62,7 @@ It was made for one harmonic-drive mount. Others should work with their own sett
 
 - [Setting up the mount](docs/setup.md): wiring, pins, tilting, sensors
 - [How it works](docs/how-it-works.md): pointing, connection, each page of the app
+- [The Android app](docs/android.md): what is different on a phone
 - [Developing](docs/develop.md): building it, tests, the protocol
 
 ## License and credits

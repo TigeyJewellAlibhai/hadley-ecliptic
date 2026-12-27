@@ -24,7 +24,8 @@ const trees = (az) => { const s = (n, p) => Math.sin(az * D * n + p); return Mat
 
 export class SkyMap {
   mode = "real"; sun = null;
-  view = { az: 180, alt: 35, fov: 95 };
+  view = { az: 180, alt: 35, fov: 95, roll: 0 }; // roll: how far the screen is turned, only while it follows the phone
+  following = false; onFree = null; asleep = false; // onFree: called when a finger drags the map away from what the phone points at
   layers = {}; sats = []; showers = []; // layers: { name: false } hides a kind. sats and showers: { key, name, ra, dec, ... }
   selected = null; scope = null; marks = []; planets = []; // marks: { ra, dec, text, done } of alignment stars used and suggested
   visibleHits = [];
@@ -44,16 +45,16 @@ export class SkyMap {
     this.toHorizon = matmul(this.ofDateToHorizon, precession(date));
   }
   horizonOf(raDate, decDate) { return mul(this.ofDateToHorizon, vec(raDate, decDate)); }
-  centre(raDate, decDate) { const p = toAltAz(this.horizonOf(raDate, decDate)); this.view.az = p.az; this.view.alt = Math.max(this.mode === "real" ? 10 : -10, p.alt); this.draw(); }
+  centre(raDate, decDate) { const p = toAltAz(this.horizonOf(raDate, decDate)); if (this.following) return this.draw(); this.view.az = p.az; this.view.alt = Math.max(this.mode === "real" ? 10 : -10, p.alt); this.draw(); }
 
   #camera() {
-    const { az, fov } = this.view, alt = Math.abs(this.view.alt) < 0.3 ? 0.3 : this.view.alt, f = // a level view would put the far horizon at infinity
-      fromAltAz(az, alt), up = fromAltAz(az, alt + 90), r = fromAltAz(az + 90, 0);
+    const { az, fov } = this.view, alt = Math.abs(this.view.alt) < 0.3 ? 0.3 : this.view.alt, roll = (this.view.roll || 0) * D, c = Math.cos(roll), s = Math.sin(roll), f = // a level view would put the far horizon at infinity
+      fromAltAz(az, alt), up0 = fromAltAz(az, alt + 90), r0 = fromAltAz(az + 90, 0), up = up0.map((x, i) => x * c + r0[i] * s), r = r0.map((x, i) => x * c - up0[i] * s);
     const w = this.c.clientWidth, h = this.c.clientHeight, k = Math.min(w, h) / (4 * Math.tan((fov / 4) * D));
     return (n, all) => { const z = dot(n, f); if (z < -0.6 && !all) return null; const q = (2 * k) / (1 + z); return [w / 2 + dot(n, r) * q, h / 2 - dot(n, up) * q]; };
   }
   draw() {
-    if (!this.toHorizon) return;
+    if (!this.toHorizon || this.asleep) return;
     const { c, g, view } = this, w = c.clientWidth, h = c.clientHeight, dpr = devicePixelRatio || 1;
     if (!w || !h) return;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
@@ -134,6 +135,13 @@ export class SkyMap {
     }
     const s = at(this.selected); if (s) { g.strokeStyle = "#e9e4d6"; g.lineWidth = 1.5; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(s[0], s[1], 15, k * 1.571 + 0.35, k * 1.571 + 1.22); g.stroke(); } }
     const m = at(this.scope); if (m) { g.strokeStyle = "#ff6a4d"; g.lineWidth = 2; g.beginPath(); g.arc(m[0], m[1], 11, 0, 7); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(m[0] + x * 11, m[1] + y * 11); g.lineTo(m[0] + x * 19, m[1] + y * 19); } g.stroke(); }
+    if (this.following) this.#guide(P, w, h);
+  }
+  // While it follows the phone: the middle of the view, and an arrow to what was chosen as long as that is out of sight.
+  #guide(P, w, h) {
+    const g = this.g, x = w / 2, y = h / 2; g.strokeStyle = "rgba(233,228,214,.6)"; g.lineWidth = 1; g.beginPath(); g.arc(x, y, 22, 0, 7); g.stroke();
+    if (!this.selected) return; const n = this.horizonOf(this.selected.ra, this.selected.dec), { az, alt } = this.view, off = Math.acos(Math.max(-1, Math.min(1, dot(n, fromAltAz(az, alt))))) / D, p = P(n, true); if (p[0] > 10 && p[1] > 10 && p[0] < w - 10 && p[1] < h - 10 && off < 100) return;
+    const a = Math.atan2(p[1] - y, p[0] - x), r = Math.min(w, h) * 0.36; g.save(); g.translate(x + Math.cos(a) * r, y + Math.sin(a) * r); g.fillStyle = "#e9e4d6"; g.textAlign = "center"; g.fillText(`${Math.round(off)}°`, -Math.cos(a) * 26, -Math.sin(a) * 26 + 5); g.rotate(a); g.beginPath(); g.moveTo(16, 0); g.lineTo(-8, -11); g.lineTo(-3, 0); g.lineTo(-8, 11); g.closePath(); g.fill(); g.restore();
   }
   // The part of the sky that a shower's meteors come from.
   #radiant(P, s, real, inside, hits, name) {
@@ -145,10 +153,12 @@ export class SkyMap {
     g.globalAlpha = 0.08; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); g.globalAlpha = 0.95; g.textAlign = "center"; name(s.name, p[0], p[1] + r + 15, n[2] > 0 && { key: s.key }); g.restore();
     if (n[2] > 0) hits.push({ p, r: 12, obj: { key: s.key } });
   }
+  // A gradient from one point to another, or straight up (-1) or down (1) when they are too close.
+  #fade(a, b, way) { return this.view.roll || (b[1] - a[1]) * way > 1 ? this.g.createLinearGradient(a[0], a[1], b[0], b[1]) : this.g.createLinearGradient(0, a[1], 0, a[1] + way); }
   // The air: brighter and warmer toward the horizon, and around a Sun that is near or below it.
   #air(P, w, h, L) {
-    const g = this.g, az = this.view.az, y0 = P(fromAltAz(az, 0), true)[1], y1 = P(fromAltAz(az, 50), true)[1];
-    const sky = g.createLinearGradient(0, y0, 0, y1 < y0 - 1 ? y1 : y0 - 1);
+    const g = this.g, az = this.view.az, p0 = P(fromAltAz(az, 0), true), p1 = P(fromAltAz(az, 50), true);
+    const sky = this.#fade(p0, p1, -1);
     sky.addColorStop(0, rgb(L.low)); sky.addColorStop(0.25, rgb(L.low.map((x, i) => Math.round(x * 0.45 + L.high[i] * 0.55)))); sky.addColorStop(1, rgb(L.high));
     g.fillStyle = sky; g.fillRect(0, 0, w, h);
     const s = this.sun; if (!s || s.alt < -16) return;
@@ -163,7 +173,7 @@ export class SkyMap {
     for (let d = -180; d < 180; d += Math.abs(d) < near ? fine : 1) pts.push(P(fromAltAz(az + d, Math.abs(d) < 150 ? trees(az + d) : 0), true));
     g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath();
     if (alt > -0.3) g.rect(-50, -50, w + 100, h + 100);
-    const y0 = P(fromAltAz(az, 0), true)[1], y1 = P(fromAltAz(az, -35), true)[1], land = g.createLinearGradient(0, y0, 0, Math.max(y1, y0 + 1));
+    const land = this.#fade(P(fromAltAz(az, 0), true), P(fromAltAz(az, -35), true), 1);
     land.addColorStop(0, rgb(shade(L.ground, 0.75))); land.addColorStop(0.06, rgb(L.ground)); land.addColorStop(1, rgb(shade(L.ground, 0.45)));
     g.fillStyle = land; g.fill("evenodd");
   }
@@ -174,21 +184,24 @@ export class SkyMap {
     if (pts.length < 2) return;
     g.save(); g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p)));
     g.strokeStyle = "rgba(240,179,90,.55)"; g.lineWidth = 1.5; g.stroke();
-    const far = 4 * Math.max(w, h); g.lineTo(pts.at(-1)[0] + far, pts.at(-1)[1]); g.lineTo(pts.at(-1)[0] + far, h + far); g.lineTo(pts[0][0] - far, h + far); g.lineTo(pts[0][0] - far, pts[0][1]); g.closePath();
+    const far = 4 * Math.max(w, h), roll = (this.view.roll || 0) * D, c = Math.cos(roll), s = Math.sin(roll), to = (p, x, y) => g.lineTo(p[0] + x * c + y * s, p[1] + y * c - x * s); // along the tilted screen
+    to(pts.at(-1), far, 0); to(pts.at(-1), far, far); to(pts[0], -far, far); to(pts[0], -far, 0); g.closePath();
     g.fillStyle = "rgba(24,22,18,.72)"; g.fill(); g.restore();
   }
   #input() {
-    const c = this.c, down = new Map(); let moved = 0, pinch = 0;
+    const c = this.c, down = new Map(); let moved = 0, pinch = 0, pinched = false;
     const zoom = (f) => { this.view.fov = Math.max(4, Math.min(150, this.view.fov * f)); this.draw(); };
     const spread = () => { const [a, b] = [...down.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-    c.addEventListener("pointerdown", (e) => { if (!down.size) moved = 0; down.set(e.pointerId, { x: e.clientX, y: e.clientY }); pinch = down.size === 2 ? spread() : 0; c.setPointerCapture(e.pointerId); });
+    c.addEventListener("pointerdown", (e) => { if (!down.size) { moved = 0; pinched = false; } down.set(e.pointerId, { x: e.clientX, y: e.clientY }); pinch = down.size === 2 ? spread() : 0; c.setPointerCapture(e.pointerId); });
     c.addEventListener("pointermove", (e) => {
       const last = down.get(e.pointerId); if (!last) return;
       const dx = e.clientX - last.x, dy = e.clientY - last.y, k = this.view.fov / Math.min(c.clientWidth, c.clientHeight) / down.size;
       moved += Math.abs(dx) + Math.abs(dy); last.x = e.clientX; last.y = e.clientY;
       if (moved < (e.pointerType === "touch" ? 12 : 5)) return;
+      if (this.following && down.size === 1 && !pinched) this.onFree?.();
       c.classList.add("dragging");
-      if (down.size === 2) { const now = spread(); if (pinch > 20 && now > 20) this.view.fov = Math.max(4, Math.min(150, (this.view.fov * pinch) / now)); pinch = now; }
+      if (down.size === 2) { const now = spread(); if (pinch > 20 && now > 20) this.view.fov = Math.max(4, Math.min(150, (this.view.fov * pinch) / now)); pinch = now; pinched = true; }
+      if (this.following) return this.draw(); // two fingers only zoom
       this.view.az = mod360(this.view.az - (dx * k) / Math.max(0.2, Math.cos(this.view.alt * D)));
       this.view.alt = Math.max(this.mode === "real" ? 0 : -15, Math.min(90, this.view.alt + dy * k)); this.draw();
     });

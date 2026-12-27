@@ -4,6 +4,7 @@ const mod = (name) => { const dir = `node_modules/${name}`, file = fs.readdirSyn
 const version = (name) => require(path.join(app, "node_modules", name, "package.json")).version, apache = mod("geomagnetism");
 const parts = [
   ...["astronomy-engine", "satellite.js", "pako", "atob-lite"].map((n) => [`${n} ${version(n)}`, mod(n)]),
+  ...["buffer", "base64-js", "ieee754", "events", "path-browserify"].map((n) => [`In the Android app: ${n} ${version(n)}`, mod(n)]),
   ["d3-celestial, star and constellation data (https://github.com/ofrohn/d3-celestial)", read("data/licences/d3-celestial.txt")],
   [`geomagnetism ${version("geomagnetism")} (https://github.com/naturalatlas/geomagnetism) and esptool-js ${version("esptool-js")} (https://github.com/espressif/esptool-js)\nIn the firmware: ESP-IDF, the Bluetooth stack and the BLE library (https://github.com/espressif/esp-idf)`, apache],
   ["In the firmware: Arduino core for the ESP32 (https://github.com/espressif/arduino-esp32)\nThe complete source of the firmware is in this project, so it can be rebuilt with a changed version of the core.", read("data/licences/LGPL-2.1.txt")],
