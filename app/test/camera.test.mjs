@@ -28,13 +28,13 @@ test("changes settings, and only to what the camera offers", async (t) => {
 });
 test("takes a picture without autofocus, shows it and copies both files", async (t) => {
   const { cam, demo, dir } = await setUp(t, { busy: 2 }); await cam.set("shutter", String(0x78));
-  assert.deepEqual(await cam.shoot({ copy: true }), { done: 1 }); await until(() => cam.last.thumb && !cam.copying && demo.news.length === 0);
+  assert.deepEqual(await cam.shoot({}), { done: 1 }); await until(() => cam.last.thumb && !cam.copying && demo.news.length === 0);
   const night = path.join(dir, "pictures", fs.readdirSync(path.join(dir, "pictures"))[0]); await until(() => fs.readdirSync(night).length === 2 && !cam.copying);
   assert.deepEqual(fs.readdirSync(night).sort(), ["DEMO0001.CR3", "DEMO0001.JPG"]); assert.deepEqual(fs.readFileSync(path.join(night, "DEMO0001.CR3")), demo.photo);
   assert.ok(demo.log.filter(([op]) => op === OP.press).every(([, , af]) => af === 1)); assert.equal(demo.exposing, false);
   const log = fs.readFileSync(path.join(dir, "camera.log"), "utf8"); assert.match(log, /Canon EOS 250D, operations/); assert.match(log, /9128 1 1 -> 2019/); assert.match(log, /file DEMO0001\.JPG/);
   // A second picture with the same name, as after a new card, does not replace the first.
-  demo.taken = 0; cam.last = null; cam.cam.lastStem = ""; await cam.shoot({ copy: true }); await until(() => fs.readdirSync(night).length === 4 && !cam.copying); assert.ok(fs.existsSync(path.join(night, "DEMO0001-2.JPG")));
+  demo.taken = 0; cam.last = null; cam.cam.lastStem = ""; await cam.shoot({}); await until(() => fs.readdirSync(night).length === 4 && !cam.copying); assert.ok(fs.existsSync(path.join(night, "DEMO0001-2.JPG")));
 });
 test("Bulb keeps the shutter open as long as asked, and stop closes it", async (t) => {
   const { cam, demo } = await setUp(t); await cam.set("shutter", String(0x0c)); assert.equal(cam.state().bulb, true);
@@ -76,4 +76,19 @@ test("live view shows pictures, zooms, waits for a picture and ends with the con
   await cam.shoot({}); assert.equal(cam.live, true); await next();
   const p = cam.shoot({ count: 2, every: 0 }); await until(() => cam.run?.done === 1); assert.equal(demo.values.liveTo[0], 0, "off during a series"); await p; await until(() => cam.live && demo.values.liveTo[0] === 2);
   await cam.disconnect(); assert.equal(demo.values.liveTo[0], 0);
+});
+test("labels pictures, keeps RAW and JPEG together, and stays inside its folder", async (t) => {
+  const { cam, dir } = await setUp(t); await cam.set("shutter", String(0x78)); let changed = 0; cam.gallery.on("change", () => changed++); assert.deepEqual(cam.gallery.list(), []);
+  cam.aim = { label: "Orion Nebula (M 42)", ra: 83.8, dec: -5.4 }; await cam.shoot({}); cam.aim = null; await cam.shoot({}); await until(() => changed === 4 && !cam.copying);
+  const [b, a] = cam.gallery.list(); assert.equal(a.label, "Orion Nebula (M 42)"); assert.equal(a.name, "DEMO0001 Orion Nebula (M 42)"); assert.deepEqual(a.files.sort(), ["CR3", "JPG"]); assert.equal(a.iso, "1600"); assert.equal(b.label, ""); assert.equal(cam.last.id, b.id);
+  cam.gallery.label(b.id, "M 31 <second try>/.."); assert.equal(cam.gallery.list()[0].label, "M 31 second try..");
+  assert.equal(cam.gallery.image(a.id, true).small, false); cam.gallery.keepSmall(a.id, Buffer.from([0xff, 0xd8, 1])); assert.equal(cam.gallery.image(a.id, true).small, true);
+  for (const id of ["../camera", "/etc/passwd", "..", ""]) assert.throws(() => cam.gallery.files(id));
+  const other = path.join(dir, "elsewhere"); cam.setFolder(other); assert.deepEqual(cam.gallery.list(), []); assert.equal(new Camera({ file: cam.file, folder: "x" }).gallery.folder, other); assert.ok(cam.kept().guid);
+});
+test("finds the picture inside RAW files", (t) => {
+  const { rawPreview } = require("../camera/gallery.js"), dir = fs.mkdtempSync(path.join(os.tmpdir(), "raw-")), f = path.join(dir, "a.CR3"); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xdb]), Buffer.alloc(2000, 7)]), size = Buffer.alloc(4); size.writeUInt32BE(jpeg.length);
+  fs.writeFileSync(f, Buffer.concat([Buffer.alloc(24, 1), Buffer.from("PRVW"), Buffer.from([0, 0, 0, 0, 0, 1, 6, 84, 4, 56, 0, 1]), size, jpeg, Buffer.alloc(5000, 9)])); assert.deepEqual(rawPreview(f), jpeg);
+  fs.writeFileSync(f, Buffer.alloc(9000, 3)); assert.equal(rawPreview(f), null);
 });

@@ -8,6 +8,6 @@ contextBridge.exposeInMainWorld("ecliptic", {
   firmwareInfo: call("firmwareInfo"), firmwareImages: call("firmwareImages"), updateImage: call("updateImage"),
   saveText: call("saveText"), openText: call("openText"), choosePort: (id) => ipcRenderer.send("port", id), chooseMount: (id) => ipcRenderer.send("mount", id),
   cameraKinds: call("cameraKinds"), cameraState: call("cameraState"), cameraFind: call("cameraFind"), cameraConnect: call("cameraConnect"), cameraDemo: call("cameraDemo"), cameraDisconnect: call("cameraDisconnect"),
-  cameraSet: call("cameraSet"), cameraShoot: call("cameraShoot"), cameraStop: call("cameraStop"), cameraFolder: call("cameraFolder"), cameraLive: call("cameraLive"), cameraFrame: call("cameraFrame"), cameraZoom: call("cameraZoom"), onCamera: on("camera"), onCameraLost: on("cameraLost"),
+  cameraSet: call("cameraSet"), cameraShoot: call("cameraShoot"), cameraStop: call("cameraStop"), cameraFolder: call("cameraFolder"), cameraAim: call("cameraAim"), cameraCopy: call("cameraCopy"), galleryList: call("galleryList"), galleryImage: call("galleryImage"), galleryKeep: call("galleryKeep"), galleryLabel: call("galleryLabel"), galleryShow: call("galleryShow"), galleryChoose: call("galleryChoose"), onGallery: on("gallery"), cameraLive: call("cameraLive"), cameraFrame: call("cameraFrame"), cameraZoom: call("cameraZoom"), onCamera: on("camera"), onCameraLost: on("cameraLost"),
   onLine: on("line"), onPorts: on("ports"), onMounts: on("mounts"),
 });

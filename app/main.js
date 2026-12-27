@@ -64,7 +64,8 @@ let camera = null, demoCamera = null, awake = null;
 const endDemoCamera = () => { demoCamera?.stop(); demoCamera = null; };
 const theCamera = () => {
   if (camera) return camera;
-  camera = new Camera({ file: path.join(app.getPath("userData"), "camera.json"), folder: path.join(app.getPath("pictures"), "Hadley Ecliptic") });
+  camera = new Camera({ file: path.join(app.getPath("userData"), "camera.json"), folder: path.join(app.getPath("pictures"), "Hadley Ecliptic"), thumbs: path.join(app.getPath("userData"), "thumbs") });
+  camera.gallery.on("change", () => emit("gallery"));
   camera.on("state", (s) => {
     const working = !!(s.run || s.busy || s.copying); if (working && awake === null) awake = powerSaveBlocker.start("prevent-app-suspension"); else if (!working && awake !== null) { powerSaveBlocker.stop(awake); awake = null; }
     if (s.phase === "off") endDemoCamera();
@@ -85,7 +86,15 @@ handle("cameraStop", () => theCamera().stop());
 handle("cameraLive", (on) => (on ? theCamera().liveOn() : theCamera().liveOff()));
 handle("cameraFrame", () => theCamera().frame());
 handle("cameraZoom", (zoom, x, y) => theCamera().zoom(Number(zoom), Number(x), Number(y)));
-handle("cameraFolder", async () => { const f = theCamera().folder; fs.mkdirSync(f, { recursive: true }); const e = await shell.openPath(f); if (e) throw new Error(e); });
+handle("cameraAim", (aim) => { theCamera().aim = aim && { label: String(aim.label || ""), ra: Number(aim.ra), dec: Number(aim.dec) }; });
+handle("cameraCopy", (on) => { theCamera().copy = !!on; });
+handle("galleryList", () => ({ folder: theCamera().gallery.folder, list: theCamera().gallery.list() }));
+handle("galleryImage", (id, small) => theCamera().gallery.image(id, !!small));
+handle("galleryKeep", (id, data) => theCamera().gallery.keepSmall(id, data));
+handle("galleryLabel", (id, text) => theCamera().gallery.label(id, text));
+handle("galleryShow", (id) => shell.showItemInFolder(theCamera().gallery.files(id)[0]));
+handle("galleryChoose", async () => { const c = theCamera(), r = await dialog.showOpenDialog(win, { title: "Choose where pictures are saved", defaultPath: c.gallery.folder, properties: ["openDirectory", "createDirectory"] }); if (r.canceled) return false; c.setFolder(r.filePaths[0]); return true; });
+handle("cameraFolder", async () => { const f = theCamera().gallery.folder; fs.mkdirSync(f, { recursive: true }); const e = await shell.openPath(f); if (e) throw new Error(e); });
 const manifest = () => JSON.parse(fs.readFileSync(path.join(FW_DIR, "manifest.json"), "utf8"));
 handle("firmwareInfo", manifest);
 handle("firmwareImages", (board) => manifest().boards[board].map((i) => {

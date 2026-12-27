@@ -1,16 +1,19 @@
 // The camera as the window sees it: connecting, settings, single pictures, series and copies on this computer.
 // To add a camera, give it a line in CAMERAS. A driver offers connect, state, set, shoot, thumb, read and close, as canon-eos.js does.
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), { EventEmitter } = require("events");
-const { CanonEos } = require("./canon-eos.js");
+const { CanonEos } = require("./canon-eos.js"), { Gallery } = require("./gallery.js");
 const CAMERAS = { "eos-250d": { name: "Canon EOS 250D (Rebel SL3, 200D II)", driver: CanonEos } };
 const day = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 const number = (v, low, high, what) => { const n = Number(v); if (!Number.isFinite(n) || n < low || n > high) throw new Error(`${what} has to be between ${low} and ${high}`); return n; };
 
 class Camera extends EventEmitter { // "state" with all that there is to show
-  // file: where the pairing is kept. folder: where copies go.
-  constructor({ file, folder }) { super(); this.file = file; this.folder = folder; this.reset(); this.last = null; }
-  reset() { this.cam = null; this.phase = "off"; this.busy = null; this.run = null; this.copying = 0; this.copies = Promise.resolve(); this.copy = false; this.live = false; clearTimeout(this.unwatched); }
-  state() { return { phase: this.phase, demo: !!this.demo, ...(this.phase === "ready" ? this.cam.state() : {}), busy: this.busy, run: this.run && { ...this.run }, live: this.live, copying: this.copying, last: this.last, folder: this.folder, now: Date.now() }; }
+  // file: where the pairing and the chosen folder are kept. folder: where pictures go when none is chosen. thumbs: where small versions are kept.
+  constructor({ file, folder, thumbs = path.join(path.dirname(file), "thumbs") }) { super(); this.file = file; this.gallery = new Gallery({ folder: this.kept().folder || folder, thumbs }); this.reset(); this.last = null; this.aim = null; this.copy = true; }
+  kept() { try { return JSON.parse(fs.readFileSync(this.file, "utf8")) || {}; } catch { return {}; } }
+  keepAlso(facts) { fs.writeFileSync(this.file, JSON.stringify({ ...this.kept(), ...facts })); }
+  setFolder(folder) { if (this.copying) throw new Error("Wait until the pictures are copied"); fs.mkdirSync(folder, { recursive: true }); fs.accessSync(folder, fs.constants.W_OK); this.gallery.folder = folder; this.keepAlso({ folder }); this.tell(); this.gallery.emit("change"); }
+  reset() { this.cam = null; this.phase = "off"; this.busy = null; this.run = null; this.copying = 0; this.copies = Promise.resolve(); this.live = false; clearTimeout(this.unwatched); }
+  state() { return { phase: this.phase, demo: !!this.demo, ...(this.phase === "ready" ? this.cam.state() : {}), busy: this.busy, run: this.run && { ...this.run }, live: this.live, copying: this.copying, last: this.last, folder: this.gallery.folder, now: Date.now() }; }
   tell() { this.emit("state", this.state()); }
 
   // What was said since the last time of connecting, in camera.log next to the pairing. It is there to find out why something does not work.
@@ -18,8 +21,8 @@ class Camera extends EventEmitter { // "state" with all that there is to show
 
   // The camera remembers this computer by a number and a name, so both stay the same.
   identity() {
-    try { const g = Buffer.from(JSON.parse(fs.readFileSync(this.file, "utf8")).guid, "hex"); if (g.length === 16) return g; } catch { /* the first time */ }
-    const guid = crypto.randomBytes(16); fs.writeFileSync(this.file, JSON.stringify({ guid: guid.toString("hex") })); return guid;
+    try { const g = Buffer.from(this.kept().guid, "hex"); if (g.length === 16) return g; } catch { /* the first time */ }
+    const guid = crypto.randomBytes(16); this.keepAlso({ guid: guid.toString("hex") }); return guid;
   }
   async connect({ kind, host, port, demo }) {
     if (this.phase !== "off") throw new Error("Disconnect the camera first");
@@ -58,33 +61,31 @@ class Camera extends EventEmitter { // "state" with all that there is to show
   // A new file on the card, whoever pressed the button: show it, and copy it if asked to.
   async keep(cam, f) {
     const mine = () => this.cam === cam, show = !this.last || this.last.name.replace(/\.\w+$/, "") !== f.name.replace(/\.\w+$/, "");
-    if (show) { this.last = { name: f.name, at: Date.now(), thumb: "" }; this.tell(); }
+    if (show) {
+      const v = cam.state(), from = this.busy?.since || Date.now(); // the label is what the telescope pointed at when the picture began
+      this.facts = { at: from, ...(this.busy ? this.busy.aim : this.aim), shutter: v.bulb ? (this.busy?.hold ? `${this.busy.hold} s` : "Bulb") : v.options.shutter.label, iso: v.options.iso.label };
+      this.last = { name: f.name, at: from, label: this.facts.label || "", thumb: "", id: null }; this.tell();
+    }
+    const facts = this.facts, last = this.last;
     if (show) cam.thumb(f).then((b) => { if (mine() && this.last.name === f.name && b[0] === 0xff) { this.last.thumb = `data:image/jpeg;base64,${b.toString("base64")}`; this.tell(); } }).catch(() => {});
     if (!this.copy) return;
     this.copying++; this.tell();
-    const job = this.copies.then(() => this.save(cam, f));
+    const job = this.copies.then(async () => { last.id = await this.gallery.save(f.name, cam.read(f), facts, this.demo ? "Demo" : day(new Date(facts.at))); });
     this.copies = job.catch(() => {}); job.catch((e) => this.emit("lost", `${f.name} was not copied: ${e.message}. It is still on the camera's card`)).finally(() => { if (mine()) { this.copying--; this.tell(); } });
   }
-  async save(cam, f) {
-    const to = path.join(this.folder, day(new Date())), { name, ext } = path.parse(path.basename(f.name.replace(/[^\w.-]/g, "_")) || "picture"); fs.mkdirSync(to, { recursive: true });
-    let file; for (let i = 1; fs.existsSync((file = path.join(to, `${name}${i > 1 ? `-${i}` : ""}${ext}`))); i++);
-    const part = `${file}.part`, out = await fs.promises.open(part, "w");
-    try { for await (const b of cam.read(f)) await out.writeFile(b); await out.close(); fs.renameSync(part, file); } catch (e) { await out.close().catch(() => {}); fs.rmSync(part, { force: true }); throw e; }
-  }
-
   // count: 0 goes on until stopped. every: seconds from one start to the next. If a picture takes longer, the next one follows at once.
-  async shoot({ hold, copy, count = 1, every = 0 }) {
+  async shoot({ hold, count = 1, every = 0 }) {
     const cam = this.ready(); if (this.busy || this.run) throw new Error("The camera is already taking pictures");
     if (cam.state().bulb) hold = number(hold, 1, 3600, "The exposure in seconds");
     count = Math.round(number(count, 0, 9999, "The number of pictures")); every = number(every, 0, 86400, "The time between pictures, in seconds,");
-    this.copy = !!copy; const series = count !== 1; let ended = false; const stop = new Promise((r) => (this.quit = () => { ended = true; r(); }));
+    const series = count !== 1; let ended = false; const stop = new Promise((r) => (this.quit = () => { ended = true; r(); }));
     const live = series && this.live; // a long series with live view on would heat the sensor and drain the battery
     const run = series ? (this.run = { done: 0, count, every, next: 0 }) : null, mine = () => this.cam === cam;
     try {
       if (live) await this.liveOff();
       for (let i = 0; !ended && (!count || i < count); i++) {
         const from = Date.now(); this.busy = { hold: cam.state().bulb ? hold : null, seconds: cam.state().bulb ? hold : cam.state().seconds, since: 0 }; if (run) run.next = 0; this.tell();
-        this.shot = cam.shoot({ hold, stop, started: () => { if (this.busy) { this.busy.since = Date.now(); this.tell(); } } });
+        this.shot = cam.shoot({ hold, stop, started: () => { if (this.busy) { this.busy.since = Date.now(); this.busy.aim = this.aim; this.tell(); } } });
         await this.shot; if (!mine()) return null;
         this.busy = null; if (run) run.done++;
         const rest = from + every * 1000 - Date.now();

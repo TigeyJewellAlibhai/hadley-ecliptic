@@ -1,7 +1,7 @@
 // The Camera setup page and the Camera tab on the Sky page. Both show the state that the main process sends (camera/index.js).
-export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, show, view, tabOpen }) {
+export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, show, view, tabOpen, gallery, tab, target, goTo, aim }) {
   let s = { phase: "off" }, ahead = 0, kinds = [], search = null; // ahead: how far the main process's clock is from this one, close to 0
-  const mine = { hold: 60, count: 10, every: 60, copy: false, cross: true, large: false, kind: "", host: "", ...store.get("camera", {}) }, keep = () => store.set("camera", mine);
+  const mine = { hold: 60, count: 10, every: 60, save: true, swapped: false, cross: true, large: false, kind: "", host: "", ...store.get("camera", {}) }, keep = () => store.set("camera", mine);
   const time = (sec) => (sec < 60 ? `${Math.round(sec)} s` : sec < 3600 ? `${Math.floor(sec / 60)} min${Math.round(sec % 60) ? ` ${Math.round(sec % 60)} s` : ""}` : `${Math.floor(sec / 3600)} h ${Math.round((sec % 3600) / 60)} min`);
   const manual = () => s.dial === "M", working = () => !!(s.busy || s.run);
 
@@ -9,19 +9,19 @@ export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, sho
   const picker = (key, name) => { const o = s.options[key]; return o.list.length ? `<label><span>${name}</span><select data-set="${key}">${o.list.some((x) => x.value === o.value) ? "" : `<option value="${esc(o.value)}">${esc(o.label)}</option>`}${o.list.map((x) => `<option value="${esc(x.value)}">${esc(x.label)}</option>`).join("")}</select></label>` : ""; };
   const typed = (key, name, low, high) => `<label><span>${name}</span><input type="number" data-own="${key}" min="${low}" max="${high}" step="1" value="${esc(mine[key])}"></label>`;
   const exposure = () => `${manual() ? "" : `<p class="note small">The camera's dial is on ${esc(s.dial || "another mode")}. Turn it to M to choose the exposure here.</p>`}<div class="fields shots">${picker("shutter", "Shutter speed")}${s.bulb ? typed("hold", "Bulb exposure, seconds", 1, 3600) : ""}${picker("iso", "ISO")}${picker("aperture", "Aperture")}${picker("quality", "Saves")}</div>`;
+  const saving = () => `<label class="check"><input type="checkbox" data-own="save" ${mine.save ? "checked" : ""}> Save each picture on this computer</label>`;
   const lastPicture = () => `<div class="lastshot" hidden><img alt="The last picture"><div><b></b><small></small></div></div>`;
-  const liveButton = () => (s.run ? "" : `<button class="wide" data-do="live">${s.live ? "Stop live view" : "Start live view"}</button>`);
   const progress = () => `<div class="shotstate" hidden><span></span><div class="bar"><i></i></div></div>`;
   const facts = () => [s.model, s.demo && "demo", s.battery && `battery ${s.battery.toLowerCase()}`, s.shotsLeft != null && `room for ${s.shotsLeft} pictures`].filter(Boolean).join(", ");
 
   function wire(el) {
     el.querySelectorAll("[data-set]").forEach((b) => (b.onchange = async () => { const k = b.dataset.set, was = s.options[k].value; await attempt(() => api.cameraSet(k, b.value)); if (s.options?.[k].value === was) b.value = was; }));
-    el.querySelectorAll("[data-own]").forEach((b) => (b.onchange = () => { mine[b.dataset.own] = b.type === "checkbox" ? b.checked : b.value; keep(); update(); }));
+    el.querySelectorAll("[data-own]").forEach((b) => (b.onchange = () => { mine[b.dataset.own] = b.type === "checkbox" ? b.checked : b.value; keep(); if (b.dataset.own === "save") { api.cameraCopy(mine.save); el.dataset.key = ""; } update(); }));
     const on = (name, fn) => el.querySelectorAll(`[data-do="${name}"]`).forEach((b) => (b.onclick = () => fn(b)));
-    on("one", () => attempt(() => api.cameraShoot({ hold: mine.hold, copy: mine.copy })));
-    on("series", () => attempt(async () => { const r = await api.cameraShoot({ hold: mine.hold, copy: mine.copy, count: mine.count === "" ? 0 : mine.count, every: mine.every || 0 }); if (r) toast(`${r.stopped ? "Stopped. " : ""}${r.done} picture${r.done === 1 ? "" : "s"} taken`); }));
+    on("one", () => attempt(async () => { await aimed(); await api.cameraShoot({ hold: mine.hold }); }));
+    on("series", () => attempt(async () => { await aimed(); const r = await api.cameraShoot({ hold: mine.hold, count: mine.count === "" ? 0 : mine.count, every: mine.every || 0 }); if (r) toast(`${r.stopped ? "Stopped. " : ""}${r.done} picture${r.done === 1 ? "" : "s"} taken`); }));
     on("stop", (b) => { b.disabled = true; attempt(() => api.cameraStop()); });
-    on("live", (b) => attempt(() => api.cameraLive(!s.live), b)); on("setup", () => show("camera")); on("folder", () => attempt(() => api.cameraFolder()));
+    on("live", (b) => attempt(() => api.cameraLive(!s.live), b)); on("setup", () => show("camera")); on("folder", () => attempt(() => api.cameraFolder())); on("choose", gallery.choose); on("goto", (b) => goTo(b));
   }
   // Fills in what changes all the time, without building the page again, so that an open list or a half typed number stays.
   function update() {
@@ -31,25 +31,34 @@ export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, sho
     if (r) text = `${r.count ? `${r.done} of ${r.count}` : r.done} taken. ${text}`;
     document.querySelectorAll(".shotstate").forEach((el) => { el.hidden = !text; $("span", el).textContent = text; $(".bar", el).hidden = !b && !r; $("i", el).style.width = `${part * 100}%`; });
     document.querySelectorAll(".lastshot").forEach((el) => { const l = s.last; el.hidden = !l; if (!l) return; const i = $("img", el); i.hidden = !l.thumb; if (l.thumb && i.dataset.of !== l.name) { i.src = l.thumb; i.dataset.of = l.name; } $("b", el).textContent = l.name; $("small", el).textContent = new Date(l.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); });
+    document.querySelectorAll("[data-target]").forEach((el) => { const a = aim(); let o = target(); if (o && a && (a.label === o.name || a.label.startsWith(`${o.name} (`))) o = null; el.hidden = !o && !a; $("span", el).textContent = [a && `The telescope is on ${a.label.replace(/^near /, "a spot near ")}.`, o && `Chosen: ${o.name}`].filter(Boolean).join(" "); $("button", el).hidden = !o || !!o.sat || o.shower !== undefined; });
     document.querySelectorAll("[data-facts]").forEach((el) => (el.textContent = facts()));
     document.querySelectorAll("[data-plan]").forEach((el) => { const n = +mine.count || 0, each = Math.max(+mine.every || 0, (s.bulb ? +mine.hold : s.seconds) || 0); el.textContent = `${n ? `About ${time((n - 1) * each + ((s.bulb ? +mine.hold : s.seconds) || 0))} in all. ` : "Goes on until you stop it. "}${s.bulb || s.seconds ? (each > (+mine.every || 0) ? "The exposure is longer than the interval, so each picture follows as soon as the camera is ready." : "") : ""}`; });
     if (s.options) document.querySelectorAll("[data-set]").forEach((el) => { const v = s.options[el.dataset.set].value; if (document.activeElement !== el || el.dataset.seen !== v) el.value = v; el.dataset.seen = v; el.disabled = !!b; });
     const tab = $('#sideTabs [data-t="camera"]'), badge = r ? `Camera ${r.done}${r.count ? `/${r.count}` : ""}` : "Camera"; if (tab.textContent !== badge) tab.textContent = badge;
   }
 
-  // ---- live view, over the map of the Sky and Align pages
-  const pane = $("#live"); let shown = null, turning = false, since = 0;
+  // ---- live view and the last pictures. On the Camera tab one of them is large and the other small, and a click on the small one swaps them.
+  // Elsewhere on the Sky and Align pages live view lies over the map.
+  const pane = $("#liveView"), aside = $("#sky aside"), stage = $("#cameraStage"), little = $("#cameraSmall"), photo = document.createElement("div"); let shown = null, turning = false, since = 0;
   const visible = () => s.phase === "ready" && s.live && ["sky", "align"].includes(view());
+  const docked = () => s.phase === "ready" && view() === "sky" && tab() === "camera";
+  photo.id = "photoView"; const pictures = gallery.viewer(photo, { name: "Open the gallery", go: () => show("gallery") });
+  for (const slot of [stage, little]) slot.addEventListener("click", (e) => { if (!e.target.closest(".small")) return; e.stopPropagation(); e.preventDefault(); mine.swapped = !mine.swapped; keep(); drawLive(); }, true);
+  const put = (el, slot) => { if (el.parentElement !== slot) slot.append(el); };
   function drawLive() {
-    const on = visible(); pane.hidden = !on; if (!on) { shown = null; return; }
-    const wrap = $(`#${view()} .mapwrap`); if (pane.parentElement !== wrap) wrap.append(pane);
+    const on = visible(), dock = docked(); aside.classList.toggle("cam", dock); pane.hidden = !on && !dock; pane.classList.toggle("docked", dock); pane.classList.toggle("off", !on);
+    if (dock) { little.title = "Click to swap it with the large picture"; put(pane, mine.swapped ? little : stage); put(photo, mine.swapped ? stage : little); pane.classList.toggle("small", mine.swapped); if (photo.classList.toggle("small", !mine.swapped) !== photo.wasSmall) { photo.wasSmall = !mine.swapped; pictures.draw(); } } else { pane.classList.remove("small"); if (on) put(pane, $(`#${view()} .mapwrap`)); }
+    if (!on) { shown?.image?.close(); shown = null; }
+    if (!on && !dock) return;
     if (!pane.firstChild) {
-      pane.innerHTML = `<div class="livebar"><span>${[1, 5, 10].map((z) => `<button data-zoom="${z}">${z}×</button>`).join("")}</span><button data-l="cross" title="Marks the middle of the picture">Cross</button><button data-l="large">Larger</button><button data-l="off">Close</button></div><canvas width="960" height="640"></canvas><div class="livetext"></div>`;
-      pane.querySelector(".livebar").onclick = (e) => { const { zoom, l } = e.target.dataset; if (zoom) zoomTo(+zoom, shown?.x, shown?.y); else if (l === "off") attempt(() => api.cameraLive(false)); else if (l) { mine[l] = !mine[l]; keep(); drawLive(); paint(); } };
+      pane.innerHTML = `<div class="livebar"><span>${[1, 5, 10].map((z) => `<button data-zoom="${z}">${z}×</button>`).join("")}</span><button data-l="cross" title="Marks the middle of the picture">Cross</button><button data-l="large">Larger</button><button data-l="off">Close</button></div><canvas width="960" height="640"></canvas><div class="liveoff"><button data-l="on">Start live view</button></div><div class="livetext"></div>`;
+      $(".liveoff button", pane).onclick = (e) => attempt(() => api.cameraLive(true), e.target);
+      pane.querySelector(".livebar").onclick = (e) => { const { zoom, l } = e.target.dataset; if (zoom) zoomTo(+zoom, shown?.x, shown?.y); else if (l === "off") attempt(() => api.cameraLive(false)); else if (l === "cross" || l === "large") { mine[l] = !mine[l]; keep(); drawLive(); paint(); } };
       $("canvas", pane).onclick = (e) => { if (!shown) return; const c = e.target, k = Math.min(c.clientWidth / c.width, c.clientHeight / c.height), fx = (e.offsetX - c.clientWidth / 2) / (c.width * k), fy = (e.offsetY - c.clientHeight / 2) / (c.height * k); if (Math.abs(fx) <= 0.5 && Math.abs(fy) <= 0.5) zoomTo(shown.zoom === 1 ? 5 : shown.zoom, shown.x + fx / shown.zoom, shown.y + fy / shown.zoom); };
     }
-    pane.classList.toggle("large", mine.large); $('[data-l="large"]', pane).textContent = mine.large ? "Smaller" : "Larger"; $('[data-l="cross"]', pane).classList.toggle("on", mine.cross);
-    if (!turning) turn();
+    pane.classList.toggle("large", mine.large && !dock); $(".liveoff button", pane).disabled = working(); $('[data-l="large"]', pane).textContent = mine.large ? "Smaller" : "Larger"; $('[data-l="cross"]', pane).classList.toggle("on", mine.cross);
+    if (!on) $(".livetext", pane).textContent = s.run ? "Live view is off during a series" : "Live view is off"; else if (!turning) turn();
   }
   const zoomTo = (z, x = 0.5, y = 0.5) => attempt(() => api.cameraZoom(z, x, y));
   function paint() {
@@ -64,7 +73,7 @@ export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, sho
       let f = null; try { f = await api.cameraFrame(); fails = 0; } catch (e) { if (++fails > 4) { if (visible()) { toast(e.message, true); api.cameraLive(false).catch(() => {}); } break; } }
       const image = f && (await createImageBitmap(new Blob([f.jpeg], { type: "image/jpeg" })).catch(() => null));
       if (image) { shown?.image?.close(); shown = { ...f, image }; since = Date.now(); paint(); }
-      $(".livetext", pane).textContent = s.busy ? "Taking a picture. Live view waits." : Date.now() - since > 2500 ? "Waiting for the camera" : !shown ? "Starting" : shown.zoom === 1 ? "Click a star to zoom in on it" : "Click to move there";
+      $(".livetext", pane).textContent = s.busy ? "Taking a picture. Live view waits." : Date.now() - since > 2500 ? "Waiting for the camera" : !shown ? "Starting" : pane.classList.contains("small") ? "Live view" : shown.zoom === 1 ? "Click a star to zoom in on it" : "Click to move there";
       if (!image) await new Promise((r) => setTimeout(r, 120));
     }
     turning = false; if (visible()) drawLive();
@@ -75,10 +84,9 @@ export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, sho
     const el = $("#cameraPane"); if (el.dataset.key === key()) return; el.dataset.key = key();
     if (s.phase !== "ready") { el.innerHTML = `<p class="empty">${s.phase === "connecting" ? "Connecting to the camera…" : "Connect a camera to take pictures from here."}</p><div class="row"><button class="${s.phase === "off" ? "primary" : ""}" data-do="setup">Camera setup</button></div>`; return wire(el); }
     el.innerHTML = `${working() ? `${progress()}<button class="stop wide" data-do="stop">Stop taking pictures</button>` : `${progress()}<button class="primary wide" data-do="one">Take a picture</button>`}
-      ${liveButton()}
-      ${lastPicture()}
-      ${working() ? "" : `${exposure()}<h3>At intervals</h3><div class="fields shots">${typed("count", "Pictures, 0 for no end", 0, 9999)}${typed("every", "Seconds, start to start", 0, 86400)}</div><p class="small dim" data-plan></p><button class="wide" data-do="series">Start the series</button>`}
-      <p class="small dim"><span data-facts></span>. <button class="link" data-do="setup">Camera setup</button></p>`;
+      <p class="small" data-target hidden><span></span> <button class="link" data-do="goto">Go to it</button></p>
+      ${working() ? "" : `${exposure()}<h3>At intervals</h3><div class="fields shots">${typed("count", "Pictures, 0: no end", 0, 9999)}${typed("every", "Every, seconds", 0, 86400)}</div><p class="small dim" data-plan></p><button class="wide" data-do="series">Start the series</button>`}
+      ${saving()}<p class="small dim"><span data-facts></span>. <button class="link" data-do="setup">Camera setup</button></p>`;
     wire(el);
   }
 
@@ -88,7 +96,7 @@ export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, sho
     const top = `<h2>Camera setup</h2><p>Take pictures from this computer, over the camera's own Wi-Fi.</p>`;
     if (s.phase === "ready") {
       el.innerHTML = `${top}<div class="card"><div class="row"><div class="grow"><h3>Connected</h3><div class="dim" data-facts></div></div><button id="camOff">Disconnect</button></div></div>
-        <div class="card"><h3>Shooting</h3>${exposure()}<label class="check"><input type="checkbox" data-own="copy" ${mine.copy ? "checked" : ""}> Also copy each picture to this computer</label><p class="small dim">Pictures are always saved on the camera's card. Copies go to ${esc(s.folder)}, in a folder for each day. RAW files take a while over Wi-Fi. <button class="link" data-do="folder">Open the folder</button></p></div>
+        <div class="card"><h3>Shooting</h3>${exposure()}${saving()}<p class="small dim">Pictures are always on the camera's card too. ${mine.save ? `This computer saves them in ${esc(s.folder)}, in a folder for each day, and shows them in the Gallery. When the telescope is on or near an object, its name becomes the label. RAW files take a while over Wi-Fi. ` : ""}<button class="link" data-do="folder">Open the folder</button> <button class="link" data-do="choose">Change the folder</button></p></div>
         <div class="card"><h3>Try it</h3><div class="row">${working() ? '<button class="stop" data-do="stop">Stop taking pictures</button>' : '<button class="primary" data-do="one">Take a test picture</button>'}<button id="toSky">Go to the Sky page</button></div>${progress()}${lastPicture()}<p class="small dim">Single pictures and series are under Camera on the Sky page. The app never uses autofocus, so focus with the telescope's focuser.</p></div>`;
       wire(el); $("#camOff").onclick = async (e) => { if (working() && !(await confirmBox("Disconnect the camera?", "It is still taking pictures. The series ends.", "Disconnect"))) return; attempt(() => api.cameraDisconnect(), e.target); };
       $("#toSky").onclick = () => { tabOpen("camera"); show("sky"); }; return;
@@ -117,11 +125,13 @@ export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, sho
   }
 
   // What the pages are built from. As long as it stays the same, only update() runs.
-  const key = () => JSON.stringify([s.phase, s.demo, s.dial, s.bulb, working(), s.live, !!s.run, s.phase === "ready" && Object.values(s.options).map((o) => [o.list.length, o.list.some((x) => x.value === o.value)]), kinds.length]);
+  const key = () => JSON.stringify([s.phase, s.demo, s.dial, s.bulb, working(), !!s.run, mine.save, s.folder, s.phase === "ready" && Object.values(s.options).map((o) => [o.list.length, o.list.some((x) => x.value === o.value)]), kinds.length]);
+  // The name of what the telescope is on goes along with each picture.
+  let told = "null"; const aimed = () => { const a = s.phase === "ready" ? aim() : null, now = JSON.stringify(a); if (now === told) return; told = now; return api.cameraAim(a).catch(() => {}); };
   function draw() { if (view() === "camera") drawPage(); if (view() === "sky" && !$("#cameraPane").hidden) drawTab(); drawLive(); update(); }
-  api.onCamera((n) => { ahead = Date.now() - n.now; const was = s.phase; s = n; if (was !== s.phase) search = null; draw(); });
+  api.onCamera((n) => { ahead = Date.now() - n.now; const was = s.phase; s = n; if (was !== s.phase) search = null; gallery.newest(s.last && { ...s.last, copying: mine.save }); draw(); });
   api.onCameraLost((text) => toast(text, true));
   api.cameraKinds().then((k) => { kinds = k; draw(); }); api.cameraState().then((n) => { s = n; draw(); });
-  setInterval(() => { if (working()) update(); }, 250);
-  return { draw };
+  api.cameraCopy(mine.save); setInterval(() => { if (working()) update(); }, 250); setInterval(() => { if (s.phase !== "ready") return; aimed(); update(); }, 2000);
+  return { draw, update };
 }

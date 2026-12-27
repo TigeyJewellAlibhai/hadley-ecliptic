@@ -15,6 +15,7 @@ import { KEEP, gap, makeSunGuard } from "./sunsafe.js";
 import { makeSlider } from "./slider.js";
 import { creditsPage } from "./credits.js";
 import { makeCamera } from "./camera.js";
+import { makeGallery } from "./gallery.js";
 import about from "../package.json" with { type: "json" };
 
 const $ = (q, r = document) => r.querySelector(q), api = window.ecliptic;
@@ -148,6 +149,7 @@ async function goTo(o) {
   const end = L.settings(st.model, p.vec, st.cfg, st.status)[0], far = !!end && isBeyond(st.cfg, end.a1);
   if (far && !(await confirmBox(`Axis 1 goes past ${REACH}°`, `To reach ${o.name}, axis 1 turns to ${fromHome(st.cfg, end.a1).toFixed(0)}° from home. The telescope could hit the mount there. Make sure that it has room, or choose something else.`, "It has room, slew"))) return false;
   if (far) reach.allow(Date.now());
+  st.went = o;
   await travel(end, () => { const q = pointAt(o); return send("goto", { ra: q.ra, dec: q.dec, dra: q.dra, ddec: q.ddec }); });
   return true;
 }
@@ -412,15 +414,16 @@ function drawAbout(o) {
 }
 // The edge of the panel can be dragged. A double click goes back to the normal width.
 document.querySelectorAll("aside").forEach((el) => {
-  const grip = document.createElement("div"), key = `side-${el.parentElement.id}`, set = (w) => { if (w) el.style.setProperty("--side", `${Math.round(w)}px`); else el.style.removeProperty("--side"); store.set(key, w); };
+  const grip = document.createElement("div"), key = `side-${el.parentElement.id}`, cam = () => el.classList.contains("cam"); // with the camera's picture in it, the panel has a width of its own
+  const set = (w, c = cam()) => { const name = c ? "--cam" : "--side"; if (w) el.style.setProperty(name, `${Math.round(w)}px`); else el.style.removeProperty(name); store.set(c ? `${key}-cam` : key, w); };
   grip.className = "grip"; grip.title = "Drag to make the panel wider"; el.prepend(grip); let from = null;
-  if (store.get(key, 0)) set(store.get(key, 0));
+  if (store.get(key, 0)) set(store.get(key, 0), false); if (store.get(`${key}-cam`, 0)) set(store.get(`${key}-cam`, 0), true);
   grip.onpointerdown = (e) => { from = { x: e.clientX, w: el.offsetWidth }; grip.setPointerCapture(e.pointerId); grip.classList.add("on"); e.preventDefault(); };
-  grip.onpointermove = (e) => { if (from) set(Math.max(280, Math.min(innerWidth * 0.65, from.w + from.x - e.clientX))); };
+  grip.onpointermove = (e) => { if (from) set(Math.max(cam() ? 620 : 280, Math.min(innerWidth * (cam() ? 0.8 : 0.65), from.w + from.x - e.clientX))); };
   grip.onpointerup = grip.onpointercancel = () => { from = null; grip.classList.remove("on"); };
   grip.ondblclick = () => set(0);
 });
-function side(tab) { st.side = tab; document.querySelectorAll("#sideTabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab)); $("#findPane").hidden = tab !== "find"; $("#eventPane").hidden = tab !== "events"; $("#cameraPane").hidden = tab !== "camera"; if (tab === "events") drawEvents(); if (tab === "camera") camera.draw(); }
+function side(tab) { st.side = tab; document.querySelectorAll("#sideTabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab)); $("#findPane").hidden = tab !== "find"; $("#eventPane").hidden = tab !== "events"; $("#cameraPane").hidden = tab !== "camera"; if (tab === "events") drawEvents(); camera.draw(); }
 let eventList = null;
 async function drawEvents() {
   const el = $("#eventPane"), t = now(), p = place(), key = `${p.lat.toFixed(1)},${p.lon.toFixed(1)},${Math.floor(t / 3600000)},${sats.at}`;
@@ -498,7 +501,7 @@ const render = {
     ({ orient: alignOrient, align: alignStep, list: alignList })[tab](el, { n, m, on, lost, resume });
     refreshSky(amap); render.links();
   },
-  setup() { drawSetup(); }, settings() { drawSettings(); }, camera() { camera.draw(); }, diag() { drawDiag(); },
+  setup() { drawSetup(); }, settings() { drawSettings(); }, camera() { camera.draw(); }, gallery() { gallery.draw(); }, diag() { drawDiag(); },
 };
 function show(v) { document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === v)); document.querySelectorAll(".view").forEach((s) => s.classList.toggle("on", s.id === v)); st.view = v; if (v === "sky") { refreshSky(map); render.list(); } else render[v](); camera.draw(); render.state(); render.links(); }
 
@@ -931,7 +934,16 @@ link.addEventListener("log", (e) => log(e.detail));
 link.addEventListener("closed", (e) => { jogTimer && clearInterval(jogTimer); jogTimer = null; letGo = false; st.status = null; casing.reset(); halt(); toldBlind = false; reach.reset(); toast(e.detail, true); render.state(); if (st.view !== "sky" && !st.busy) show(st.view); render.links(); if (st.device && !st.busy && !st.retry) reconnect(st.device); });
 
 // ---------------------------------------------------------------- camera
-const camera = makeCamera({ $, api, esc, store, attempt, toast, confirmBox, show, view: () => st.view, tabOpen: side });
+// What the telescope is on, for the label of a picture. The object it was sent to comes first, then what is bright and close. Without a position there is no label.
+function aim() {
+  const s = st.status; if (!link.kind || !s?.posKnown || s.ra == null || s.state === "slewing" || follow.active()) return null;
+  const at = S.vec(s.ra, s.dec), t = now(), gapTo = (o) => { const p = positionOf(o, t, place()); return S.separation(at, S.vec(p.ra, p.dec)); }, name = (o) => (o.key[0] === "d" && catalog.dso[+o.key.slice(1)][2] ? `${o.name} (${catalog.dso[+o.key.slice(1)][0]})` : o.name), said = (o, near) => ({ label: `${near ? "near " : ""}${name(o)}`, ra: +s.ra.toFixed(2), dec: +s.dec.toFixed(2) });
+  if (st.went && gapTo(st.went) < 0.7) return said(st.went);
+  let best = null; for (const o of all) { const gap = gapTo(o); if (gap > 3) continue; const on = gap < 0.7, score = (on ? 0 : 100) + gap * (on ? 8 : 3) + (o.body ? -20 : (o.mag ?? 9) - (o.kind ? 3 : 0)); if (!best || score < best.score) best = { o, on, score }; }
+  return best && said(best.o, !best.on);
+}
+const gallery = makeGallery({ $, api, esc, attempt, toast, view: () => st.view });
+const camera = makeCamera({ $, api, esc, store, attempt, toast, confirmBox, show, view: () => st.view, tabOpen: side, gallery, tab: () => st.side, target: () => st.sel, goTo: (b) => attempt(async () => { const o = st.sel; if (await goTo(o)) toast(`Slewing to ${o.name}`); }, b), aim });
 
 // ---------------------------------------------------------------- start
 $("nav").onclick = (e) => e.target.dataset.view && show(e.target.dataset.view);

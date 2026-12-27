@@ -23,7 +23,7 @@ Bluetooth uses the Nordic UART service layout. One computer can be connected at 
 
 ### Cameras
 
-`app/camera` runs in the main process. `ptpip.js` is the connection (PTP/IP, TCP port 15740), `canon-eos.js` drives Canon EOS cameras in their "Remote control (EOS Utility)" mode, `find.js` looks for them on the network, and `index.js` does series and copies. To add a camera, write a driver with the same methods and give it a line in `CAMERAS`. Another EOS with that Wi-Fi mode may only need the line. `app/sim/camera.js` is the demo camera, which the tests use too.
+`app/camera` runs in the main process. `ptpip.js` is the connection (PTP/IP, TCP port 15740), `canon-eos.js` drives Canon EOS cameras in their "Remote control (EOS Utility)" mode, `find.js` looks for them on the network, `gallery.js` keeps the pictures on this computer, and `index.js` does series and copies. To add a camera, write a driver with the same methods and give it a line in `CAMERAS`. Another EOS with that Wi-Fi mode may only need the line. `app/sim/camera.js` is the demo camera, which the tests use too.
 
 `%APPDATA%\Hadley Ecliptic\camera.log` has what was said to the camera since the last time of connecting.
 
