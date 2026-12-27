@@ -500,7 +500,7 @@ const render = {
   },
   setup() { drawSetup(); }, settings() { drawSettings(); }, camera() { camera.draw(); }, diag() { drawDiag(); },
 };
-function show(v) { document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === v)); document.querySelectorAll(".view").forEach((s) => s.classList.toggle("on", s.id === v)); st.view = v; if (v === "sky") { refreshSky(map); render.list(); camera.draw(); } else render[v](); render.state(); render.links(); }
+function show(v) { document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === v)); document.querySelectorAll(".view").forEach((s) => s.classList.toggle("on", s.id === v)); st.view = v; if (v === "sky") { refreshSky(map); render.list(); } else render[v](); camera.draw(); render.state(); render.links(); }
 
 // ---------------------------------------------------------------- settings shared by Setup and Settings
 function presets(mount, lat) {

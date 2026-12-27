@@ -1,7 +1,7 @@
 // The Camera setup page and the Camera tab on the Sky page. Both show the state that the main process sends (camera/index.js).
 export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, show, view, tabOpen }) {
   let s = { phase: "off" }, ahead = 0, kinds = [], search = null; // ahead: how far the main process's clock is from this one, close to 0
-  const mine = { hold: 60, count: 10, every: 60, copy: false, kind: "", host: "", ...store.get("camera", {}) }, keep = () => store.set("camera", mine);
+  const mine = { hold: 60, count: 10, every: 60, copy: false, cross: true, large: false, kind: "", host: "", ...store.get("camera", {}) }, keep = () => store.set("camera", mine);
   const time = (sec) => (sec < 60 ? `${Math.round(sec)} s` : sec < 3600 ? `${Math.floor(sec / 60)} min${Math.round(sec % 60) ? ` ${Math.round(sec % 60)} s` : ""}` : `${Math.floor(sec / 3600)} h ${Math.round((sec % 3600) / 60)} min`);
   const manual = () => s.dial === "M", working = () => !!(s.busy || s.run);
 
@@ -10,6 +10,7 @@ export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, sho
   const typed = (key, name, low, high) => `<label><span>${name}</span><input type="number" data-own="${key}" min="${low}" max="${high}" step="1" value="${esc(mine[key])}"></label>`;
   const exposure = () => `${manual() ? "" : `<p class="note small">The camera's dial is on ${esc(s.dial || "another mode")}. Turn it to M to choose the exposure here.</p>`}<div class="fields shots">${picker("shutter", "Shutter speed")}${s.bulb ? typed("hold", "Bulb exposure, seconds", 1, 3600) : ""}${picker("iso", "ISO")}${picker("aperture", "Aperture")}${picker("quality", "Saves")}</div>`;
   const lastPicture = () => `<div class="lastshot" hidden><img alt="The last picture"><div><b></b><small></small></div></div>`;
+  const liveButton = () => (s.run ? "" : `<button class="wide" data-do="live">${s.live ? "Stop live view" : "Start live view"}</button>`);
   const progress = () => `<div class="shotstate" hidden><span></span><div class="bar"><i></i></div></div>`;
   const facts = () => [s.model, s.demo && "demo", s.battery && `battery ${s.battery.toLowerCase()}`, s.shotsLeft != null && `room for ${s.shotsLeft} pictures`].filter(Boolean).join(", ");
 
@@ -20,7 +21,7 @@ export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, sho
     on("one", () => attempt(() => api.cameraShoot({ hold: mine.hold, copy: mine.copy })));
     on("series", () => attempt(async () => { const r = await api.cameraShoot({ hold: mine.hold, copy: mine.copy, count: mine.count === "" ? 0 : mine.count, every: mine.every || 0 }); if (r) toast(`${r.stopped ? "Stopped. " : ""}${r.done} picture${r.done === 1 ? "" : "s"} taken`); }));
     on("stop", (b) => { b.disabled = true; attempt(() => api.cameraStop()); });
-    on("setup", () => show("camera")); on("folder", () => attempt(() => api.cameraFolder()));
+    on("live", (b) => attempt(() => api.cameraLive(!s.live), b)); on("setup", () => show("camera")); on("folder", () => attempt(() => api.cameraFolder()));
   }
   // Fills in what changes all the time, without building the page again, so that an open list or a half typed number stays.
   function update() {
@@ -36,11 +37,45 @@ export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, sho
     const tab = $('#sideTabs [data-t="camera"]'), badge = r ? `Camera ${r.done}${r.count ? `/${r.count}` : ""}` : "Camera"; if (tab.textContent !== badge) tab.textContent = badge;
   }
 
+  // ---- live view, over the map of the Sky and Align pages
+  const pane = $("#live"); let shown = null, turning = false, since = 0;
+  const visible = () => s.phase === "ready" && s.live && ["sky", "align"].includes(view());
+  function drawLive() {
+    const on = visible(); pane.hidden = !on; if (!on) { shown = null; return; }
+    const wrap = $(`#${view()} .mapwrap`); if (pane.parentElement !== wrap) wrap.append(pane);
+    if (!pane.firstChild) {
+      pane.innerHTML = `<div class="livebar"><span>${[1, 5, 10].map((z) => `<button data-zoom="${z}">${z}×</button>`).join("")}</span><button data-l="cross" title="Marks the middle of the picture">Cross</button><button data-l="large">Larger</button><button data-l="off">Close</button></div><canvas width="960" height="640"></canvas><div class="livetext"></div>`;
+      pane.querySelector(".livebar").onclick = (e) => { const { zoom, l } = e.target.dataset; if (zoom) zoomTo(+zoom, shown?.x, shown?.y); else if (l === "off") attempt(() => api.cameraLive(false)); else if (l) { mine[l] = !mine[l]; keep(); drawLive(); paint(); } };
+      $("canvas", pane).onclick = (e) => { if (!shown) return; const c = e.target, k = Math.min(c.clientWidth / c.width, c.clientHeight / c.height), fx = (e.offsetX - c.clientWidth / 2) / (c.width * k), fy = (e.offsetY - c.clientHeight / 2) / (c.height * k); if (Math.abs(fx) <= 0.5 && Math.abs(fy) <= 0.5) zoomTo(shown.zoom === 1 ? 5 : shown.zoom, shown.x + fx / shown.zoom, shown.y + fy / shown.zoom); };
+    }
+    pane.classList.toggle("large", mine.large); $('[data-l="large"]', pane).textContent = mine.large ? "Smaller" : "Larger"; $('[data-l="cross"]', pane).classList.toggle("on", mine.cross);
+    if (!turning) turn();
+  }
+  const zoomTo = (z, x = 0.5, y = 0.5) => attempt(() => api.cameraZoom(z, x, y));
+  function paint() {
+    if (!shown?.image) return; const c = $("canvas", pane), g = c.getContext("2d"), { width: w, height: h } = shown.image; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } g.drawImage(shown.image, 0, 0);
+    if (mine.cross) { g.strokeStyle = "rgba(255,90,60,.8)"; g.lineWidth = Math.max(1, w / 700); g.beginPath(); for (const [a, b] of [[0.03, 0.12], [-0.03, -0.12]]) { g.moveTo(w / 2 + a * w, h / 2); g.lineTo(w / 2 + b * w, h / 2); g.moveTo(w / 2, h / 2 + a * w); g.lineTo(w / 2, h / 2 + b * w); } g.stroke(); }
+    pane.querySelectorAll("[data-zoom]").forEach((b) => b.classList.toggle("on", +b.dataset.zoom === shown.zoom));
+  }
+  // Asks for the next picture once the last one is on the screen, so it runs as fast as the Wi-Fi allows and no faster.
+  async function turn() {
+    turning = true; since = Date.now(); let fails = 0;
+    while (visible()) {
+      let f = null; try { f = await api.cameraFrame(); fails = 0; } catch (e) { if (++fails > 4) { if (visible()) { toast(e.message, true); api.cameraLive(false).catch(() => {}); } break; } }
+      const image = f && (await createImageBitmap(new Blob([f.jpeg], { type: "image/jpeg" })).catch(() => null));
+      if (image) { shown?.image?.close(); shown = { ...f, image }; since = Date.now(); paint(); }
+      $(".livetext", pane).textContent = s.busy ? "Taking a picture. Live view waits." : Date.now() - since > 2500 ? "Waiting for the camera" : !shown ? "Starting" : shown.zoom === 1 ? "Click a star to zoom in on it" : "Click to move there";
+      if (!image) await new Promise((r) => setTimeout(r, 120));
+    }
+    turning = false; if (visible()) drawLive();
+  }
+
   // ---- the tab on the Sky page
   function drawTab() {
     const el = $("#cameraPane"); if (el.dataset.key === key()) return; el.dataset.key = key();
     if (s.phase !== "ready") { el.innerHTML = `<p class="empty">${s.phase === "connecting" ? "Connecting to the camera…" : "Connect a camera to take pictures from here."}</p><div class="row"><button class="${s.phase === "off" ? "primary" : ""}" data-do="setup">Camera setup</button></div>`; return wire(el); }
     el.innerHTML = `${working() ? `${progress()}<button class="stop wide" data-do="stop">Stop taking pictures</button>` : `${progress()}<button class="primary wide" data-do="one">Take a picture</button>`}
+      ${liveButton()}
       ${lastPicture()}
       ${working() ? "" : `${exposure()}<h3>At intervals</h3><div class="fields shots">${typed("count", "Pictures, 0 for no end", 0, 9999)}${typed("every", "Seconds, start to start", 0, 86400)}</div><p class="small dim" data-plan></p><button class="wide" data-do="series">Start the series</button>`}
       <p class="small dim"><span data-facts></span>. <button class="link" data-do="setup">Camera setup</button></p>`;
@@ -82,8 +117,8 @@ export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, sho
   }
 
   // What the pages are built from. As long as it stays the same, only update() runs.
-  const key = () => JSON.stringify([s.phase, s.demo, s.dial, s.bulb, working(), s.phase === "ready" && Object.values(s.options).map((o) => [o.list.length, o.list.some((x) => x.value === o.value)]), kinds.length]);
-  function draw() { if (view() === "camera") drawPage(); if (view() === "sky" && !$("#cameraPane").hidden) drawTab(); update(); }
+  const key = () => JSON.stringify([s.phase, s.demo, s.dial, s.bulb, working(), s.live, !!s.run, s.phase === "ready" && Object.values(s.options).map((o) => [o.list.length, o.list.some((x) => x.value === o.value)]), kinds.length]);
+  function draw() { if (view() === "camera") drawPage(); if (view() === "sky" && !$("#cameraPane").hidden) drawTab(); drawLive(); update(); }
   api.onCamera((n) => { ahead = Date.now() - n.now; const was = s.phase; s = n; if (was !== s.phase) search = null; draw(); });
   api.onCameraLost((text) => toast(text, true));
   api.cameraKinds().then((k) => { kinds = k; draw(); }); api.cameraState().then((n) => { s = n; draw(); });

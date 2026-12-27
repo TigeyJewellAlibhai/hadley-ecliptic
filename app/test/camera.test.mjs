@@ -67,3 +67,13 @@ test("tells cameras from other devices", () => {
   assert.equal(isCamera(Buffer.from("NOTIFY * HTTP/1.1\r\nNT: urn:schemas-canon-com:service:ICPO-WFTEOSSystemService:1\r\n")), true); assert.equal(isCamera(Buffer.from("NOTIFY * HTTP/1.1\r\nNT: upnp:rootdevice\r\n")), false);
   assert.equal(isCamera(QUESTION), false, "another computer that asks is not a camera"); const answer = Buffer.from(QUESTION); answer[2] = 0x84; assert.equal(isCamera(answer), true);
 });
+test("live view shows pictures, zooms, waits for a picture and ends with the connection", async (t) => {
+  const { cam, demo } = await setUp(t); await cam.set("shutter", String(0x78)); assert.equal(await cam.frame(), null); await assert.rejects(cam.zoom(5), /live view first/);
+  const next = async () => { for (;;) { const f = await cam.frame(); if (f) return f; await new Promise((r) => setTimeout(r, 10)); } };
+  await cam.liveOn(); assert.equal(demo.values.liveTo[0], 2); let f = await next(); assert.deepEqual(f.jpeg, demo.photo); assert.equal(f.zoom, 1); assert.equal(f.x, 0.5);
+  await cam.zoom(5, 0.3, 0.6); f = await next(); assert.deepEqual(demo.at, [1200, 2000]); assert.equal(f.zoom, 5); assert.ok(Math.abs(f.x - 0.3) < 1e-3 && Math.abs(f.y - 0.6) < 1e-3);
+  await cam.zoom(10, 1, 0); assert.deepEqual(demo.at, [5400, 0], "stays inside the picture");
+  await cam.shoot({}); assert.equal(cam.live, true); await next();
+  const p = cam.shoot({ count: 2, every: 0 }); await until(() => cam.run?.done === 1); assert.equal(demo.values.liveTo[0], 0, "off during a series"); await p; await until(() => cam.live && demo.values.liveTo[0] === 2);
+  await cam.disconnect(); assert.equal(demo.values.liveTo[0], 0);
+});

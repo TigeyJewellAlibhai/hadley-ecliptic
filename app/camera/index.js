@@ -9,8 +9,8 @@ const number = (v, low, high, what) => { const n = Number(v); if (!Number.isFini
 class Camera extends EventEmitter { // "state" with all that there is to show
   // file: where the pairing is kept. folder: where copies go.
   constructor({ file, folder }) { super(); this.file = file; this.folder = folder; this.reset(); this.last = null; }
-  reset() { this.cam = null; this.phase = "off"; this.busy = null; this.run = null; this.copying = 0; this.copies = Promise.resolve(); this.copy = false; }
-  state() { return { phase: this.phase, demo: !!this.demo, ...(this.phase === "ready" ? this.cam.state() : {}), busy: this.busy, run: this.run && { ...this.run }, copying: this.copying, last: this.last, folder: this.folder, now: Date.now() }; }
+  reset() { this.cam = null; this.phase = "off"; this.busy = null; this.run = null; this.copying = 0; this.copies = Promise.resolve(); this.copy = false; this.live = false; clearTimeout(this.unwatched); }
+  state() { return { phase: this.phase, demo: !!this.demo, ...(this.phase === "ready" ? this.cam.state() : {}), busy: this.busy, run: this.run && { ...this.run }, live: this.live, copying: this.copying, last: this.last, folder: this.folder, now: Date.now() }; }
   tell() { this.emit("state", this.state()); }
 
   // What was said since the last time of connecting, in camera.log next to the pairing. It is there to find out why something does not work.
@@ -48,6 +48,13 @@ class Camera extends EventEmitter { // "state" with all that there is to show
   ready() { if (this.phase !== "ready") throw new Error("Connect the camera first"); return this.cam; }
   async set(key, value) { if (this.busy) throw new Error("Wait for the picture to finish"); await this.ready().set(key, value); }
 
+  // Live view. The window asks for one picture after the other, and when it stops asking, live view ends to spare the battery.
+  async liveOn() { const cam = this.ready(); if (this.busy) throw new Error("Wait for the picture to finish"); await cam.startLive(); if (this.cam !== cam) return; this.live = true; this.watched(cam); this.tell(); }
+  async liveOff() { const cam = this.cam; clearTimeout(this.unwatched); if (!this.live) return; this.live = false; this.tell(); await cam.stopLive(); }
+  watched(cam) { clearTimeout(this.unwatched); this.unwatched = setTimeout(() => { if (this.cam !== cam || !this.live) return; if (this.busy) this.watched(cam); else this.liveOff(); }, 120000); this.unwatched.unref?.(); }
+  async frame() { const cam = this.cam; if (!this.live || this.busy) return null; this.watched(cam); return cam.frame(); }
+  async zoom(z, x, y) { const cam = this.ready(); if (this.busy) throw new Error("Wait for the picture to finish"); await cam.zoomLive(z, x, y); }
+
   // A new file on the card, whoever pressed the button: show it, and copy it if asked to.
   async keep(cam, f) {
     const mine = () => this.cam === cam, show = !this.last || this.last.name.replace(/\.\w+$/, "") !== f.name.replace(/\.\w+$/, "");
@@ -71,8 +78,10 @@ class Camera extends EventEmitter { // "state" with all that there is to show
     if (cam.state().bulb) hold = number(hold, 1, 3600, "The exposure in seconds");
     count = Math.round(number(count, 0, 9999, "The number of pictures")); every = number(every, 0, 86400, "The time between pictures, in seconds,");
     this.copy = !!copy; const series = count !== 1; let ended = false; const stop = new Promise((r) => (this.quit = () => { ended = true; r(); }));
+    const live = series && this.live; // a long series with live view on would heat the sensor and drain the battery
     const run = series ? (this.run = { done: 0, count, every, next: 0 }) : null, mine = () => this.cam === cam;
     try {
+      if (live) await this.liveOff();
       for (let i = 0; !ended && (!count || i < count); i++) {
         const from = Date.now(); this.busy = { hold: cam.state().bulb ? hold : null, seconds: cam.state().bulb ? hold : cam.state().seconds, since: 0 }; if (run) run.next = 0; this.tell();
         this.shot = cam.shoot({ hold, stop, started: () => { if (this.busy) { this.busy.since = Date.now(); this.tell(); } } });
@@ -83,7 +92,7 @@ class Camera extends EventEmitter { // "state" with all that there is to show
       }
       return run ? { done: run.done, stopped: ended } : { done: 1 };
     } catch (e) { if (!mine()) return null; throw run && run.done ? new Error(`Stopped after ${run.done} picture${run.done > 1 ? "s" : ""}. ${e.message}`) : e; }
-    finally { if (mine()) { this.busy = this.run = null; this.quit = null; this.tell(); } }
+    finally { if (mine()) { this.busy = this.run = null; this.quit = null; this.tell(); if (live) this.liveOn().catch(() => {}); } }
   }
   // Ends a series, and a Bulb exposure that is under way.
   stop() { this.quit?.(); this.quit = null; }

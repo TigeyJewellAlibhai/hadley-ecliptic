@@ -1,10 +1,10 @@
 // Canon EOS cameras in their "Remote control (EOS Utility)" Wi-Fi mode.
 // Canon does not document this. The numbers are those that the open source projects gphoto2 and others found out.
 const { EventEmitter } = require("events"), { PtpIp, BUSY, u32 } = require("./ptpip.js");
-const OP = { deviceInfo: 0x1001, openSession: 0x1002, closeSession: 0x1003, thumb: 0x100a, part: 0x101b, set: 0x9110, remoteMode: 0x9114, eventMode: 0x9115, events: 0x9116, keepOn: 0x911d, press: 0x9128, release: 0x9129 };
-const PROP = { aperture: 0xd101, shutter: 0xd102, iso: 0xd103, dial: 0xd105, battery: 0xd111, shotsLeft: 0xd11b, target: 0xd11c, quality: 0xd120 };
+const OP = { deviceInfo: 0x1001, openSession: 0x1002, closeSession: 0x1003, thumb: 0x100a, part: 0x101b, set: 0x9110, remoteMode: 0x9114, eventMode: 0x9115, events: 0x9116, keepOn: 0x911d, press: 0x9128, release: 0x9129, frame: 0x9153, zoom: 0x9158, zoomAt: 0x9159 };
+const PROP = { aperture: 0xd101, shutter: 0xd102, iso: 0xd103, dial: 0xd105, battery: 0xd111, shotsLeft: 0xd11b, target: 0xd11c, quality: 0xd120, liveTo: 0xd1b0, live: 0xd1b1 };
 const EV = { added: [0xc181, 0xc1a7, 0xc1b6], value: 0xc189, choices: 0xc18a, off: 0xc18d };
-const BULB = [0x04, 0x0c], COMPUTER = 4, HALF = 1, FULL = 2, BOTH = 3, NO_AF = 1;
+const BULB = [0x04, 0x0c], COMPUTER = 4, HALF = 1, FULL = 2, BOTH = 3, NO_AF = 1, NOT_YET = 0xa102, TO_COMPUTER = 2, SENSOR = [6000, 4000]; // the zoomed part of live view is placed in pixels of the sensor
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Canon counts exposure in eighths of a stop. The camera's own display rounds to these usual values.
@@ -43,12 +43,12 @@ function deviceInfo(b) {
 const REFUSED = { [BUSY]: "The camera is busy. Try again in a moment", 0x200c: "The memory card is full", 0x2013: "The camera has no memory card", 0xa101: "The camera's battery is too low", 0x200e: "The memory card is locked" };
 
 class CanonEos extends EventEmitter { // "change", "photo" ({ handle, name, size }), "closed" (error)
-  constructor() { super(); this.link = new PtpIp(); this.values = {}; this.choices = {}; this.model = ""; this.link.on("trace", (op, args, code) => { if (op !== OP.events || code !== 0x2001) this.emit("trace", `${op.toString(16)} ${args.join(" ")} -> ${code.toString(16)}`); }); this.link.on("closed", (e) => { clearTimeout(this.timer); this.closed = e; this.emit("closed", e); }); }
+  constructor() { super(); this.link = new PtpIp(); this.values = {}; this.choices = {}; this.model = ""; this.link.on("trace", (op, args, code) => { if (![OP.events, OP.frame].includes(op) || (code !== 0x2001 && code !== NOT_YET && code !== BUSY)) this.emit("trace", `${op.toString(16)} ${args.join(" ")} -> ${code.toString(16)}`); }); this.link.on("closed", (e) => { clearTimeout(this.timer); this.closed = e; this.emit("closed", e); }); }
 
   async connect(to) {
     await this.link.connect(to);
     await this.patient(() => this.link.ask(OP.openSession, [1])).catch((e) => { if (e.code !== 0x201e) throw e; }); // 201e: still open from before
-    const info = deviceInfo(await this.link.ask(OP.deviceInfo)); this.model = info.model; this.emit("trace", `${info.maker} ${info.model}, operations ${info.ops.map((x) => x.toString(16)).join(" ")}`);
+    const info = deviceInfo(await this.link.ask(OP.deviceInfo)); this.model = info.model; this.ops = info.ops; this.emit("trace", `${info.maker} ${info.model}, operations ${info.ops.map((x) => x.toString(16)).join(" ")}`);
     await this.patient(() => this.link.ask(OP.remoteMode, [1])); await this.patient(() => this.link.ask(OP.eventMode, [1]));
     for (let i = 0; i < 20 && !(this.values.iso !== undefined && this.values.dial !== undefined); i++) { if (i) await sleep(150); await this.look(); }
     // Pictures always go to the card. A camera left by Canon's own program may still want to hand them to the computer only.
@@ -91,8 +91,44 @@ class CanonEos extends EventEmitter { // "change", "photo" ({ handle, name, size
     if (!(key in PROP)) throw new Error("Unknown setting");
     if (key !== "target" && !this.choices[key]?.some((x) => String(x) === String(value))) throw new Error("The camera does not offer that now");
     const data = key === "quality" ? Buffer.from(value, "hex") : u32(Number(value));
-    try { await this.patient(() => this.link.ask(OP.set, [], Buffer.concat([u32(8 + data.length, PROP[key]), data]))); } catch (e) { throw this.explain(e, "The camera did not take that setting"); }
+    try { await this.put(key, data); } catch (e) { throw this.explain(e, "The camera did not take that setting"); }
     this.values[key] = key === "quality" ? value : Number(value); this.emit("change");
+  }
+  put(key, data) { return this.patient(() => this.link.ask(OP.set, [], Buffer.concat([u32(8 + data.length, PROP[key]), data]))); }
+
+  // Live view: the camera lifts its mirror and sends small pictures, one for each question.
+  async startLive() {
+    if (this.live) return;
+    if (this.ops.length && !this.ops.includes(OP.frame)) throw new Error("This camera does not offer live view over Wi-Fi");
+    if (this.values.live === 0) await this.put("live", u32(1)).catch(() => {}); // some cameras refuse this and go on all the same
+    this.liveBefore = this.values.liveTo ?? 0;
+    try { await this.put("liveTo", u32(TO_COMPUTER)); } catch (e) { throw this.explain(e, "The camera did not start live view. Is Live View shooting turned off in its menu?"); }
+    this.live = { zoom: 1, x: 0, y: 0, told: false };
+  }
+  async stopLive() {
+    if (!this.live) return; const zoomed = this.live.zoom !== 1; this.live = null;
+    if (zoomed) await this.link.ask(OP.zoom, [1]).catch(() => {});
+    await this.put("liveTo", u32(this.liveBefore & ~TO_COMPUTER)).catch(() => {});
+  }
+  // Answers with { jpeg, zoom, x, y }: x and y are the middle of what is shown, from 0 to 1. Null when there is no picture yet.
+  async frame() {
+    if (!this.live) return null; let b;
+    try { b = await this.link.ask(OP.frame, [0x200000, 0, 0]); } catch (e) { if (e.code === BUSY || e.code === NOT_YET) return null; throw this.explain(e, "Live view stopped"); }
+    let jpeg = null; const live = this.live, seen = []; if (!live) return null;
+    for (const { code, b: part } of changes(b)) { // parts look like the list of changes: [length, kind, ...]
+      seen.push(`${code}:${part.length}`); if ([1, 9, 11].includes(code) && !jpeg) jpeg = part.subarray(8); else if (code === 5 && part.length >= 16) { live.x = part.readUInt32LE(8); live.y = part.readUInt32LE(12); }
+    }
+    if (live.told !== live.zoom) { live.told = live.zoom; this.emit("trace", `live view, zoom ${live.zoom} at ${live.x},${live.y}, parts ${seen.join(" ")}`); }
+    if (!jpeg || jpeg[0] !== 0xff) return null;
+    const at = (v, i) => (live.zoom === 1 ? 0.5 : v / SENSOR[i] + 0.5 / live.zoom); return { jpeg, zoom: live.zoom, x: at(live.x, 0), y: at(live.y, 1) };
+  }
+  async zoomLive(zoom, x = 0.5, y = 0.5) {
+    if (!this.live) throw new Error("Start live view first");
+    if (![1, 5, 10].includes(zoom) || ![x, y].every(Number.isFinite)) throw new Error("Unknown zoom");
+    try { await this.patient(() => this.link.ask(OP.zoom, [zoom])); } catch (e) { throw this.explain(e, "The camera did not zoom"); }
+    if (!this.live) return; this.live.zoom = zoom; if (zoom === 1) return;
+    const [px, py] = [x, y].map((v, i) => Math.round(Math.max(0, Math.min(1 - 1 / zoom, v - 0.5 / zoom)) * SENSOR[i]));
+    await this.patient(() => this.link.ask(OP.zoomAt, [px, py])).then(() => { if (this.live) Object.assign(this.live, { x: px, y: py }); }).catch(() => {}); // then it shows the middle
   }
   explain(e, plain) { return e.code === undefined || typeof e.code === "string" ? e : new Error(REFUSED[e.code] || `${plain} (code ${e.code.toString(16)})`); }
 
@@ -128,7 +164,7 @@ class CanonEos extends EventEmitter { // "change", "photo" ({ handle, name, size
   async *read(f) { for (let at = 0; at < f.size; ) { const part = await this.patient(() => this.link.ask(OP.part, [f.handle, at, Math.min(1 << 20, f.size - at)], null, 30000), 60000); if (!part.length) throw new Error("The camera sent an empty piece"); at += part.length; yield part; } }
   async close() {
     clearTimeout(this.timer); if (this.closed) return;
-    const bye = (async () => { await this.link.ask(OP.eventMode, [0]).catch(() => {}); await this.link.ask(OP.remoteMode, [0]).catch(() => {}); await this.link.ask(OP.closeSession).catch(() => {}); })();
+    const bye = (async () => { await this.stopLive(); await this.link.ask(OP.eventMode, [0]).catch(() => {}); await this.link.ask(OP.remoteMode, [0]).catch(() => {}); await this.link.ask(OP.closeSession).catch(() => {}); })();
     await Promise.race([bye, sleep(2000)]); this.link.end(new Error("Disconnected"));
   }
 }
