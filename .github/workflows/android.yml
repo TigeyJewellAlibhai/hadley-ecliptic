@@ -35,10 +35,6 @@ jobs:
       - run: |
           mkdir out && cp android/app/build/outputs/apk/debug/app-debug.apk out/
           cp android/app/build/outputs/apk/release/app-release.apk out/Hadley-Ecliptic.apk || cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/Hadley-Ecliptic-unsigned.apk
-      - name: TEMPORARY print the unsigned APK
-        run: |
-          base64 -w 8000 out/Hadley-Ecliptic-unsigned.apk | sed 's/^/@A/'
-          sha256sum out/*
       - uses: actions/upload-artifact@v4
         with: { name: Hadley-Ecliptic-android, path: out, compression-level: 0, retention-days: 14 }
 

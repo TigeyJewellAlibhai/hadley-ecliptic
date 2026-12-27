@@ -25,13 +25,13 @@ adb("install", "-r", "-g", apk); const sdk = +sh("getprop", "ro.build.version.sd
 for (let i = 0; i < 30; i++) try { await sleep(2000); if (sh("getprop", "sys.boot_completed") === "1") break; } catch { /* adb starts again after "root" */ }
 sh("settings", "put", "system", "screen_off_timeout", "600000"); adb("emu", "geo", "fix", "8.54", "47.37"); sh("logcat", "-c");
 // Without "demo", a WebView that is too old only gets a message. With it, a debug build goes on, so that the Java side can be tried on old versions as well.
-sh("am", "start", "-W", "-n", `${APP}/hadley.ecliptic.MainActivity`); await join(); const chrome = +(await js("navigator.userAgent")).match(/Chrome\/(\d+)/)[1]; await sleep(2500); shot("0-first-start");
+sh("am", "start", "-W", "-n", `${APP}/hadley.ecliptic.MainActivity`); await join(); const chrome = +(await js("navigator.userAgent")).match(/Chrome\/(\d+)/)[1]; await sleep(9000); shot("0-first-start");
 check(((await js("document.title")) === "Update needed") === chrome < 105, `the first page is right for WebView ${chrome}`); ws.close(); sh("am", "force-stop", APP); await sleep(1000);
 sh("am", "start", "-W", "-n", `${APP}/hadley.ecliptic.MainActivity`, "--ez", "demo", "true"); await join();
 console.log("Android", sdk, await js("navigator.userAgent"));
 // The demo mount is WebAssembly, which an old WebView refuses here.
 const mount = chrome >= 105;
-if (mount) await until("the demo mount connects", `/Ready/.test(document.querySelector("#stateText").textContent)`); await sleep(1500); shot("1-start");
+if (mount) await until("the demo mount connects", `/Ready/.test(document.querySelector("#stateText").textContent)`); await sleep(5000); shot("1-start");
 if (mount) check(/isForeground=true/.test(sh("dumpsys", "activity", "services", APP)), "it keeps going in the foreground service");
 
 // ---- location
@@ -45,6 +45,9 @@ check(flat.length === 7 && Math.abs(flat[2]) < 0.15 && flat[5] > 0.95 && flat[1]
 feel("0:6.94:-6.94", "0:-12.7:-43.8"); await sleep(4000); const tipped = (await js("ecliptic.attitude()")) || []; console.log("tipped", tipped.join(" ")); check(tipped[2] > 0.55 && tipped[2] < 0.85, "tipped back, it looks half way up"); shot("3-follow-up"); await press("#sky [data-g=on]");
 
 // ---- a camera on the network, with RAW files as large as real ones
+// An emulator's Wi-Fi sometimes comes up dead. Then it starts again, or the connection goes the usual way.
+const reaches = () => { try { sh("ping", "-I", "wlan0", "-c", "1", "-W", "2", "10.0.2.2"); return true; } catch { return false; } };
+for (let i = 0; i < 3 && !reaches(); i++) { console.log("the emulator's Wi-Fi does not work"); sh("svc", "wifi", "disable"); await sleep(3000); if (i < 2) { sh("svc", "wifi", "enable"); await sleep(15000); } }
 const demo = new DemoCamera({ ask: 200 }), drawing = demo.photo; demo.photo = Buffer.concat([drawing, Buffer.alloc(24e6, 7)]); const server = net.createServer((s) => demo.meet(s)).listen(15740, "127.0.0.1");
 await js(`window.cam = {}; ecliptic.cameraConnect("eos-250d", "10.0.2.2").then(() => (cam.ok = true), (e) => (cam.error = e.message)); 0`);
 await until("the camera connects over the network", "cam.ok || (cam.error && Promise.reject(new Error(cam.error)))", 30000); console.log("camera", await js("cam.error"));
