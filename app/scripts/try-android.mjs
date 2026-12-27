@@ -21,15 +21,18 @@ const js = async (expression) => { const r = (await ask("Runtime.evaluate", { ex
 const until = async (what, expression, ms = 20000) => { const end = Date.now() + ms; let v; while (Date.now() < end) { v = await js(expression).catch(() => null); if (v) break; await sleep(300); } check(!!v, what); return v; };
 const press = (q) => js(`document.querySelector(${JSON.stringify(q)}).click()`), text = (q) => js(`document.querySelector(${JSON.stringify(q)})?.textContent || ""`);
 
-adb("install", "-r", "-g", apk); const sdk = +sh("getprop", "ro.build.version.sdk"); try { adb("root"); await sleep(2500); adb("wait-for-device"); } catch { /* a real phone */ }
+adb("install", "-r", "-g", apk); const sdk = +sh("getprop", "ro.build.version.sdk"); try { adb("root"); } catch { /* a real phone */ }
+for (let i = 0; i < 30; i++) try { await sleep(2000); if (sh("getprop", "sys.boot_completed") === "1") break; } catch { /* adb starts again after "root" */ }
 sh("settings", "put", "system", "screen_off_timeout", "600000"); adb("emu", "geo", "fix", "8.54", "47.37"); sh("logcat", "-c");
 // Without "demo", a WebView that is too old only gets a message. With it, a debug build goes on, so that the Java side can be tried on old versions as well.
 sh("am", "start", "-W", "-n", `${APP}/hadley.ecliptic.MainActivity`); await join(); const chrome = +(await js("navigator.userAgent")).match(/Chrome\/(\d+)/)[1]; await sleep(2500); shot("0-first-start");
 check(((await js("document.title")) === "Update needed") === chrome < 105, `the first page is right for WebView ${chrome}`); ws.close(); sh("am", "force-stop", APP); await sleep(1000);
 sh("am", "start", "-W", "-n", `${APP}/hadley.ecliptic.MainActivity`, "--ez", "demo", "true"); await join();
 console.log("Android", sdk, await js("navigator.userAgent"));
-await until("the demo mount connects", `/Ready/.test(document.querySelector("#stateText").textContent)`); await sleep(1500); shot("1-start");
-check(/isForeground=true/.test(sh("dumpsys", "activity", "services", APP)), "it keeps going in the foreground service");
+// The demo mount is WebAssembly, which an old WebView refuses here.
+const mount = chrome >= 105;
+if (mount) await until("the demo mount connects", `/Ready/.test(document.querySelector("#stateText").textContent)`); await sleep(1500); shot("1-start");
+if (mount) check(/isForeground=true/.test(sh("dumpsys", "activity", "services", APP)), "it keeps going in the foreground service");
 
 // ---- location
 adb("emu", "geo", "fix", "8.54", "47.37"); await js(`window.where = null; ecliptic.locate().then((p) => (where = p), (e) => (where = { error: e.message })); 0`); for (let i = 0; i < 8 && !(await js("where")); i++) { adb("emu", "geo", "fix", "8.54", "47.37"); await sleep(1000); }
@@ -54,22 +57,24 @@ check(files.length === 2 && files.every((f) => sha(adb("exec-out", `cat "${f}"`)
 await js(`window.ticks = 0; setInterval(() => ticks++, 250); window.series = null; ecliptic.cameraShoot({ count: 6, every: 6 }).then((r) => (series = r), (e) => (series = { error: e.message })); 0`);
 await sleep(3000); const before = await js("ticks"), clock0 = Date.now(); sh("input", "keyevent", "26"); await sleep(1500); check(/mWakefulness=(Asleep|Dozing)/.test(sh("dumpsys", "power")), "the screen is off"); sh("dumpsys", "battery", "unplug");
 await sleep(34000); const rate = ((await js("ticks")) - before) / ((Date.now() - clock0) / 250); check(rate > 0.8, `the page's clock runs at ${Math.round(rate * 100)}% with the screen off`);
-const r = await js("series"); check(r?.done === 6, `a series of 6 pictures finished with the screen off: ${JSON.stringify(r)}`); check(/Ready|Tracking/.test(await text("#stateText")), "the mount is still connected");
+const r = await js("series"); check(r?.done === 6, `a series of 6 pictures finished with the screen off: ${JSON.stringify(r)}`); if (mount) check(/Ready|Tracking/.test(await text("#stateText")), "the mount is still connected");
 sh("dumpsys", "battery", "reset"); sh("input", "keyevent", "224"); sh("wm", "dismiss-keyguard"); await sleep(3000); check(find().length === 14, `12 more files: ${find().length}`);
 await press('nav [data-view="gallery"]'); await sleep(2500); shot("5-gallery");
 
 // ---- STOP in the notification, and moving by hand ends when the app is left
-await press('nav [data-view="align"]'); await js(`document.querySelector("#alignTabs [data-t=orient]").click()`); await sleep(500); shot("6-position");
-await press('nav [data-view="sky"]'); await press('#sideTabs [data-t="move"]'); await js(`document.querySelector('#padSky [data-s="2"]').click()`);
-await js(`(() => { const b = document.querySelector("#padSky .keys .n"); b.setPointerCapture = () => {}; b.onpointerdown({ pointerId: 1 }); })()`); await until("holding an arrow moves the mount", `/Moving/.test(document.querySelector("#stateText").textContent)`, 6000); shot("7-move");
-sh("input", "keyevent", "3"); await until("leaving the app ends that", `!/Moving/.test(document.querySelector("#stateText").textContent)`, 6000);
-sh("am", "start", "-n", `${APP}/hadley.ecliptic.MainActivity`); await sleep(1500);
-await js(`(() => { const b = document.querySelector("#padSky .keys .n"); b.setPointerCapture = () => {}; b.onpointerdown({ pointerId: 1 }); })()`); await until("it moves again", `/Moving/.test(document.querySelector("#stateText").textContent)`, 6000);
-sh("am", "startservice", "-a", "stop", "-n", `${APP}/hadley.ecliptic.KeepService`); await until("STOP in the notification stops it", `!/Moving/.test(document.querySelector("#stateText").textContent)`, 6000);
+if (mount) {
+  await press('nav [data-view="align"]'); await js(`document.querySelector("#alignTabs [data-t=orient]").click()`); await sleep(500); shot("6-position");
+  await press('nav [data-view="sky"]'); await press('#sideTabs [data-t="move"]'); await js(`document.querySelector('#padSky [data-s="2"]').click()`);
+  await js(`(() => { const b = document.querySelector("#padSky .keys .n"); b.setPointerCapture = () => {}; b.onpointerdown({ pointerId: 1 }); })()`); await until("holding an arrow moves the mount", `/Moving/.test(document.querySelector("#stateText").textContent)`, 6000); shot("7-move");
+  sh("input", "keyevent", "3"); await until("leaving the app ends that", `!/Moving/.test(document.querySelector("#stateText").textContent)`, 6000);
+  sh("am", "start", "-n", `${APP}/hadley.ecliptic.MainActivity`); await sleep(1500);
+  await js(`(() => { const b = document.querySelector("#padSky .keys .n"); b.setPointerCapture = () => {}; b.onpointerdown({ pointerId: 1 }); })()`); await until("it moves again", `/Moving/.test(document.querySelector("#stateText").textContent)`, 6000);
+  sh("am", "startservice", "-a", "stop", "-n", `${APP}/hadley.ecliptic.KeepService`); await until("STOP in the notification stops it", `!/Moving/.test(document.querySelector("#stateText").textContent)`, 6000);
+}
 
 // ---- night, sideways, and going on after disconnecting
 await press("#redBtn"); await sleep(1500); shot("8-night"); await press("#redBtn"); sh("settings", "put", "system", "accelerometer_rotation", "0"); sh("settings", "put", "system", "user_rotation", "1"); await sleep(3000); shot("9-sideways"); sh("settings", "put", "system", "user_rotation", "0"); await sleep(2000);
-await js("ecliptic.cameraDisconnect()"); await press("#linkBtn"); await sleep(2000); check(!/isForeground=true/.test(sh("dumpsys", "activity", "services", APP)), "nothing keeps going once both are disconnected");
+await js("ecliptic.cameraDisconnect()"); if (mount) await press("#linkBtn"); await sleep(2000); check(!/isForeground=true/.test(sh("dumpsys", "activity", "services", APP)), "nothing keeps going once both are disconnected");
 await press("#linkBtn"); await sleep(3000); console.log("looking for mounts:", await text("#found")); shot("10-connect");
 const crash = sh("logcat", "-d", "-b", "crash"); check(!crash.includes(APP), `no crash${crash.includes(APP) ? `\n${crash.slice(0, 3000)}` : ""}`); console.log(sh("logcat", "-d", "-s", "HadleyEcliptic:*", "chromium:E").split("\n").slice(-30).join("\n"));
 ws.close(); server.close(); demo.stop(); console.log(failed ? `${failed} NOT OK` : "all ok"); process.exit(failed ? 1 : 0);
