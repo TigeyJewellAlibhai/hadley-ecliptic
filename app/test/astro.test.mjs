@@ -10,6 +10,7 @@ import * as E from "../src/events.js";
 import * as I from "../src/info.js";
 import * as R from "../src/reach.js";
 import * as TB from "../src/timebar.js";
+import { handSpeeds } from "../src/hand.js";
 import * as SJ from "satellite.js";
 import * as AE from "astronomy-engine";
 import { createRequire } from "node:module";
@@ -374,4 +375,38 @@ test("the time slider moves in steps and stays within 12 hours", () => {
   assert.equal(TB.snap(94, 10), 90); assert.equal(TB.snap(94, 60), 120); assert.equal(TB.snap(719, 60), 720); assert.equal(TB.snap(4, 10), 0);
   assert.equal(TB.nudge(700, 60, 1), 720); assert.equal(TB.nudge(5, 10, -1), 0); assert.equal(TB.nudge(95, 10, 1), 105);
   assert.equal(TB.aheadText(375), "6 h 15 min"); assert.equal(TB.aheadText(720), "12 h"); assert.equal(TB.aheadText(50), "50 min");
+});
+
+test("moving by hand goes up, down, left and right on a tilted mount", () => {
+  const c = { ...cfg, maxrate: 2 }, H = A.horizonMatrix(place), look = (m, s) => A.toAltAz(A.mul(H, L.axesToVec(m, s.a1, s.a2)));
+  for (const m of [L.defaultModel("gem", place), crooked("gem")]) for (const [a1, a2] of [[-100, 40], [-60, 20], [-120, 140], [-30, 60], [-150, 110]]) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const s = { a1, a2 }, was = look(m, s); if (was.alt > 75 || was.alt < -60) continue;
+    for (let i = 0; i < 40; i++) { const h = handSpeeds({ model: m, cfg: c, place, s, frame: "ground", dx, dy, speed: 0.4 }); assert.ok(h.part > 0.99); s.a1 += h.v1 * 0.25; s.a2 += h.v2 * 0.25; }
+    const is = look(m, s), side = A.wrap180(is.az - was.az) * Math.cos(was.alt * A.D);
+    near(is.alt - was.alt, dy * 4, 0.05, `up from ${a1} ${a2}`); near(side, dx * 4, 0.12, `right from ${a1} ${a2}`);
+  }
+});
+
+test("moving by hand on an alt-az mount follows north and east, and agrees with the simple way on an equatorial one", () => {
+  const m = L.defaultModel("altaz", place), c = { maxrate: 2, min1: -270, max1: 270, min2: -5, max2: 91 }, s = { a1: 120, a2: 40 }, at = () => A.hourVecToSky(L.axesToVec(m, s.a1, s.a2), date), was = at();
+  for (let i = 0; i < 40; i++) { const h = handSpeeds({ model: m, cfg: c, place, s, frame: "sky", dx: 1, dy: 0, speed: 0.4 }); s.a1 += h.v1 * 0.25; s.a2 += h.v2 * 0.25; }
+  near(at().dec, was.dec, 0.05); near(A.wrap180(at().ra - was.ra) * Math.cos(was.dec * A.D), 4, 0.05);
+  const g = { model: L.defaultModel("gem", place), cfg: { ...cfg, maxrate: 2 }, place, frame: "sky", speed: 0.1 }, e = handSpeeds({ ...g, s: { a1: -90, a2: 0 }, dx: 1, dy: 0 }), n = handSpeeds({ ...g, s: { a1: -90, a2: 120 }, dx: 0, dy: 1 });
+  near(e.v1, -0.1, 1e-9); near(e.v2, 0, 1e-9); near(n.v1, 0, 1e-9); near(n.v2, -0.1, 1e-9);
+});
+
+test("moving by hand from the pole, to the top and at a limit", () => {
+  const model = L.defaultModel("gem", place), c = { ...cfg, maxrate: 2 }, H = A.horizonMatrix(place), look = (s) => A.toAltAz(A.mul(H, L.axesToVec(model, s.a1, s.a2)));
+  for (const speed of [0.4, 2]) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { // the start position: axis 1 has to turn first, and never faster than allowed
+    const s = { a1: -90, a2: 90 }, seen = [{ ...s }]; let last = 90;
+    for (let i = 0; i < 1600 && Math.abs(last - 90) < 20; i++) {
+      const h = handSpeeds({ model, cfg: c, place, s: seen[Math.max(0, seen.length - 3)], frame: "ground", dx, dy, speed }); // the status that the app knows is a little old
+      assert.ok(Math.abs(h.v1) <= Math.min(2, speed * 4) + 1e-9 && Math.abs(h.v2) <= 2, "too fast"); assert.ok(!h.limit && !h.end, `${JSON.stringify(h)} at ${JSON.stringify(s)}`);
+      s.a1 += h.v1 * 0.25; s.a2 += h.v2 * 0.25; seen.push({ ...s }); last = s.a2;
+    }
+    const p = look(s), x = A.wrap180(p.az) * Math.cos(p.alt * A.D), y = p.alt - place.lat; assert.ok(dx ? x * dx > 15 : y * dy > 15, `${speed} ${dx} ${dy}: ${JSON.stringify(p)}`);
+  }
+  const s = { a1: -90, a2: 60 }; let h; for (let i = 0; i < 2000; i++) { h = handSpeeds({ model, cfg: c, place, s, frame: "ground", dx: 0, dy: 1, speed: 0.4 }); if (h.end || h.limit) break; s.a1 += h.v1 * 0.25; s.a2 += h.v2 * 0.25; }
+  assert.ok(h.end, JSON.stringify([h, s])); assert.ok(look(s).alt > 89, "stops at the top");
+  assert.equal(handSpeeds({ model, cfg: c, place, s: { a1: -90, a2: -94.95 }, frame: "ground", dx: 1, dy: 0, speed: 0.4 }).limit || handSpeeds({ model, cfg: c, place, s: { a1: -90, a2: -94.95 }, frame: "ground", dx: -1, dy: 0, speed: 0.4 }).limit, 2);
 });

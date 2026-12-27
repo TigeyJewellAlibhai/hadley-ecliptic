@@ -1,7 +1,7 @@
 {
   "name": "hadley-ecliptic",
   "productName": "Hadley Ecliptic",
-  "version": "1.4.0",
+  "version": "1.0.5",
   "description": "Sky navigation, alignment, setup and flashing for the Hadley harmonic mount",
   "main": "main.js",
   "license": "MIT",

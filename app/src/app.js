@@ -12,6 +12,7 @@ import * as I from "./info.js";
 import { REACH, fromHome, isBeyond, makeWatch } from "./reach.js";
 import { makeFollow } from "./follow.js";
 import { KEEP, gap, makeSunGuard } from "./sunsafe.js";
+import { handSpeeds } from "./hand.js";
 import { makeSlider } from "./slider.js";
 import { makeTimebar, clockText } from "./timebar.js";
 import { creditsPage } from "./credits.js";
@@ -23,7 +24,7 @@ const $ = (q, r = document) => r.querySelector(q), api = window.ecliptic;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => localStorage.setItem(k, JSON.stringify(v)) };
 const link = new Link();
-const st = { place: store.get("place", null), cfg: null, model: null, hello: null, status: null, obs: [], alignTarget: null, alignSel: null, alignTab: null, swap: null, sel: null, filter: "Best now", speed: 2, log: [], usbPort: null, device: null, retry: null, up: 0 };
+const st = { place: store.get("place", null), cfg: null, model: null, hello: null, status: null, obs: [], alignTarget: null, alignSel: null, alignTab: null, swap: null, sel: null, filter: "Best now", speed: 2, side: "find", pad: store.get("pad", null), log: [], usbPort: null, device: null, retry: null, up: 0 };
 // Until a location is set the map needs somewhere to draw from. Slewing is blocked until then.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Bluetooth codes and names of the mounts this computer has met, by hardware id.
@@ -141,13 +142,13 @@ document.addEventListener("pointerdown", (e) => { const d = $(".layers"); if (d.
 function setMapMode(mode) { map.mode = amap.mode = mode; store.set("map", mode); document.querySelectorAll(".mapbar [data-m]").forEach((b) => b.classList.toggle("on", b.dataset.m === mode)); refreshSky(); }
 function face(m, az, alt = 25) { m.view = { az, alt, fov: 90 }; m.draw(); }
 document.querySelectorAll(".mapbar").forEach((bar, i) => (bar.onclick = (e) => { const { m, a } = e.target.dataset, on = [map, amap][i]; if (m) setMapMode(m); else if (a === "up") face(on, on.view.az, 89); else if (a) face(on, +a); }));
-function select(o, centre) { st.sel = o; const p = positionOf(o, shown(), place()); map.selected = p; if (centre) map.centre(p.ra, p.dec); else map.draw(); render.object(); render.list(); }
+function select(o, centre) { st.sel = o; const p = positionOf(o, shown(), place()); map.selected = p; if (centre) map.centre(p.ra, p.dec); else map.draw(); if (st.side !== "info" && !$("#sky aside").classList.contains("cam")) side("info"); else render.object(); render.list(); } // the Camera tab names what is chosen, so it stays open
 
 // The map follows the slider at once. The list and the panel take longer to work out, so they follow when it rests.
 let mapDue = false, panelDue = null;
 const timebar = makeTimebar($("#timebar"), () => {
   if (!mapDue) { mapDue = true; requestAnimationFrame(() => { mapDue = false; refreshSky(map); }); }
-  clearTimeout(panelDue); panelDue = setTimeout(() => { if (st.view !== "sky") return; render.list(); if (st.sel) render.object(); }, 200);
+  clearTimeout(panelDue); panelDue = setTimeout(() => { if (st.view !== "sky") return; render.list(); if (st.sel && st.side === "info") render.object(); }, 200);
 });
 
 // ---------------------------------------------------------------- slewing
@@ -233,22 +234,38 @@ const stopAll = () => { casing.cancel(); halt(); clearInterval(jogTimer); jogTim
 // ---------------------------------------------------------------- hand controller
 const SPEEDS = [["Fine", 0.01], ["Centre", 0.06], ["Find", 0.4], ["Fast", 99]];
 let jogTimer = null, jogSpeed = [0, 0], letGo = false; // letGo: the last hand move ended normally. Slowing down from full speed can outlast the mount's own link check, which then reports a lost link
+// What the arrows mean: "sky" is north, south, west and east, "ground" is up, down, left and right. One of the two is simply the motors, the other mostly needs both.
+const padMode = () => st.pad || (eq() ? "sky" : "ground"), ownWay = () => padMode() === (eq() ? "sky" : "ground");
+let slowAt = 0; // when it last said that a direction is slow
 function jogStart(dx, dy, direct) { // direct: turn axis 1 and axis 2 themselves instead of moving along the sky
   if (!link.kind) return toast("Connect to the mount first", true);
-  clearInterval(jogTimer); jogTimer = null; letGo = false; halt();
-  const v = Math.min(SPEEDS[st.speed][1], st.cfg?.maxrate || 1);
-  let v1 = dx * v, v2 = dy * v;
-  if (!direct && eq()) { v1 = -v1; if (st.status && Math.cos((st.status.a2 - (st.model?.z || 0)) * S.D) < 0) v2 = -v2; } // east is a smaller hour angle; past the pole north is a smaller angle
-  warnBlind(); if (guard.toward(st.status, v1, v2)) return toast("That way leads to the Sun. Move another way", true);
-  jogSpeed = [v1, v2];
-  const go = () => send("jog", { v1, v2 }, { quiet: true, timeout: 900 }).catch(() => {});
-  send("jog", { v1, v2 }).catch((e) => { jogStop(); toast(e.message, true); });
+  const both = !direct && !ownWay(), v = Math.min(SPEEDS[st.speed][1], st.cfg?.maxrate || 1);
+  if (both && !st.place) return toast("Set your location on the Setup page first", true);
+  if (both && !(st.status?.posKnown && st.model)) return toast(`${padMode() === "ground" ? "Up, down, left and right" : "North, south, west and east"} only work once the app knows where the telescope points. Confirm the start position on the Align page, or switch the arrows over`, true);
+  clearInterval(jogTimer); jogTimer = null; letGo = false; halt(); warnBlind();
+  // The mix of both motors changes along the way, so it is worked out again each time. Returns why it cannot go on, if so.
+  const aim = () => {
+    let v1 = dx * v, v2 = dy * v;
+    if (both) {
+      if (!st.status?.posKnown) return "The mount no longer knows where it points";
+      const h = handSpeeds({ model: st.model, cfg: st.cfg, place: place(), s: st.status, frame: padMode(), dx, dy, speed: v });
+      if (h.end) return padMode() === "ground" ? (dy > 0 ? "It points straight up, so it cannot go higher" : "It points straight down") : "It is at the pole. Any way from here leads away from it";
+      if (h.limit) return `Axis ${h.limit} is at its travel limit, so it cannot go further that way`;
+      if (h.part < 0.25 && Date.now() - slowAt > 60000) { slowAt = Date.now(); toast("Axis 1 has to turn a long way for this direction, so it moves slowly here"); }
+      ({ v1, v2 } = h);
+    } else if (!direct && eq()) { v1 = -v1; if (st.status && Math.cos((st.status.a2 - (st.model?.z || 0)) * S.D) < 0) v2 = -v2; } // east is a smaller hour angle; past the pole north is a smaller angle
+    if ((both || !jogTimer) && guard.toward(st.status, v1, v2)) return "That way leads to the Sun. Move another way";
+    jogSpeed = [v1, v2]; return "";
+  };
+  const no = aim(); if (no) return toast(no, true);
+  const go = () => { const why = both && aim(); if (why) { jogStop(); return toast(why, true); } send("jog", { v1: jogSpeed[0], v2: jogSpeed[1] }, { quiet: true, timeout: 900 }).catch(() => {}); };
+  send("jog", { v1: jogSpeed[0], v2: jogSpeed[1] }).catch((e) => { jogStop(); toast(e.message, true); });
   jogTimer = setInterval(go, 250);
 }
 function jogStop() { if (!jogTimer) return; clearInterval(jogTimer); jogTimer = null; send("jog", { v1: 0, v2: 0 }).then(() => (letGo = true)).catch(() => send("stop").catch(() => {})); }
 function drawPad(el) {
-  const t = eq() ? ["N", "W", "E", "S"] : ["▲", "◀", "▶", "▼"], d = [[0, 1], eq() ? [-1, 0] : [-1, 0], [1, 0], [0, -1]];
-  el.innerHTML = `<div class="pad"><div class="keys">${["n", "w", "e", "s"].map((c, i) => `<button class="${c}" data-i="${i}" aria-label="Move ${eq() ? { n: "north", w: "west", e: "east", s: "south" }[c] : { n: "up", w: "left", e: "right", s: "down" }[c]}">${t[i]}</button>`).join("")}</div><div class="speeds">${SPEEDS.map(([n, v], i) => `<button data-s="${i}" class="${i === st.speed ? "on" : ""}">${n} <span class="dim">${v > 50 ? "full speed" : v >= 0.1 ? `${v}°/s` : `${(v * 60).toFixed(1)}′/s`}</span></button>`).join("")}</div></div>${el.id === "padAlign" ? `<div class="axes">${[1, 2].map((i) => `<span>Axis ${i}</span><output data-angle="${i}"></output><button data-ax="${i}" data-way="-1" aria-label="Turn axis ${i} backward">−</button><button data-ax="${i}" data-way="1" aria-label="Turn axis ${i} forward">+</button>`).join("")}</div>` : ""}<div class="under"><button class="needlink tracking" title="Follows whatever the scope points at now. You can still move by hand">Start tracking</button><button class="needlink home" title="Drives the scope back to its start position and stops there">Return home</button></div>`;
+  const sky = padMode() === "sky", t = sky ? ["N", "W", "E", "S"] : ["▲", "◀", "▶", "▼"], d = [[0, 1], [-1, 0], [1, 0], [0, -1]];
+  el.innerHTML = `<div class="ways" role="group" aria-label="What the arrows mean"><button data-pad="sky" class="${sky ? "on" : ""}" aria-pressed="${sky}" title="Along the sky, toward and around the pole">N / S / W / E</button><button data-pad="ground" class="${sky ? "" : "on"}" aria-pressed="${!sky}" title="As you see it from the ground, the same as on the map">Up / down / left / right</button></div><div class="pad"><div class="keys">${["n", "w", "e", "s"].map((c, i) => `<button class="${c}" data-i="${i}" aria-label="Move ${sky ? { n: "north", w: "west", e: "east", s: "south" }[c] : { n: "up", w: "left", e: "right", s: "down" }[c]}">${t[i]}</button>`).join("")}</div><div class="speeds">${SPEEDS.map(([n, v], i) => `<button data-s="${i}" class="${i === st.speed ? "on" : ""}">${n} <span class="dim">${v > 50 ? "full speed" : v >= 0.1 ? `${v}°/s` : `${(v * 60).toFixed(1)}′/s`}</span></button>`).join("")}</div></div>${el.id === "padAlign" ? `<div class="axes">${[1, 2].map((i) => `<span>Axis ${i}</span><output data-angle="${i}"></output><button data-ax="${i}" data-way="-1" aria-label="Turn axis ${i} backward">−</button><button data-ax="${i}" data-way="1" aria-label="Turn axis ${i} forward">+</button>`).join("")}</div>` : ""}<div class="under"><button class="needlink tracking" title="Follows whatever the scope points at now. You can still move by hand">Start tracking</button><button class="needlink home" title="Drives the scope back to its start position and stops there">Return home</button></div>`;
   $(".home", el).onclick = (e) => attempt(goHome, e.target);
   $(".tracking", el).onclick = (e) => attempt(toggleTracking, e.target);
   drawTracking();
@@ -256,6 +273,7 @@ function drawPad(el) {
   el.querySelectorAll(".keys button").forEach((b) => hold(b, ...d[b.dataset.i]));
   el.querySelectorAll("[data-ax]").forEach((b) => hold(b, b.dataset.ax === "1" ? +b.dataset.way : 0, b.dataset.ax === "2" ? +b.dataset.way : 0, true));
   drawAngles();
+  el.querySelectorAll("[data-pad]").forEach((b) => (b.onclick = () => { jogStop(); store.set("pad", (st.pad = b.dataset.pad)); render.pads(); render.links(); }));
   el.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { st.speed = +b.dataset.s; render.pads(); render.links(); }));
 }
 
@@ -438,7 +456,7 @@ document.querySelectorAll("aside").forEach((el) => {
   grip.onpointerup = grip.onpointercancel = () => { from = null; grip.classList.remove("on"); };
   grip.ondblclick = () => set(0);
 });
-function side(tab) { st.side = tab; document.querySelectorAll("#sideTabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab)); $("#findPane").hidden = tab !== "find"; $("#eventPane").hidden = tab !== "events"; $("#cameraPane").hidden = tab !== "camera"; if (tab === "events") drawEvents(); camera.draw(); }
+function side(tab) { st.side = tab; document.querySelectorAll("#sideTabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab)); $("#findPane").hidden = tab !== "find"; $("#object").hidden = tab !== "info"; if (tab === "info") render.object(); $("#eventPane").hidden = tab !== "events"; $("#cameraPane").hidden = tab !== "camera"; if (tab === "events") drawEvents(); camera.draw(); }
 let eventList = null;
 async function drawEvents() {
   const el = $("#eventPane"), t = now(), p = place(), key = `${p.lat.toFixed(1)},${p.lon.toFixed(1)},${Math.floor(t / 3600000)},${sats.at}`;
@@ -463,7 +481,7 @@ const render = {
   },
   object() {
     const o = st.sel, el = $("#object");
-    if (!o) { el.innerHTML = '<div class="objbody dim">Choose something on the map or in the list to see what it is.</div>'; return; }
+    if (!o) { el.innerHTML = '<div class="objbody dim">Choose something on the map or under Find to see what it is.</div>'; return; }
     const t = shown(), w = where(o, t), hm = (d) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), mag = o.mag ?? w.mag, facts = [];
     if (o.sat) facts.push([ahead() ? `At ${esc(clockText(t))}` : "Now", '<span id="satNow"></span>']);
     else {
@@ -991,7 +1009,7 @@ setInterval(async () => {
 setInterval(drawClock, 1000);
 setInterval(() => { if (link.kind && st.status && !st.busy) send("time", { ms: Date.now() }, { quiet: true }).catch(() => {}); }, 600000); // keeps the mount's clock from drifting
 setInterval(() => { if (st.view === "sky" || (st.view === "align" && $("#orient").hidden)) refreshSky(); }, 2000);
-setInterval(() => { if (st.view === "sky") { render.list(); if (st.sel) render.object(); } }, 30000);
+setInterval(() => { if (st.view === "sky") { render.list(); if (st.sel && st.side === "info") render.object(); } }, 30000);
 setInterval(() => { if (st.view !== "sky") return; if (sats.list.length && layers.sats !== false) { placeSats(); if (st.sel?.sat) map.selected = positionOf(st.sel, shown(), place()); map.draw(); } if (st.sel?.sat) drawSatNow(); }, 1000);
 setInterval(() => { if (st.view === "sky" && st.side === "events") drawEvents(); }, 600000);
 setInterval(() => loadSats().catch(() => {}), 3600000);

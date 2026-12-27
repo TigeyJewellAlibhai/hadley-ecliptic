@@ -31,8 +31,7 @@
   <section id="sky" class="view on">
     <div class="mapwrap"><canvas id="map"></canvas><div class="mapbar"><span><button data-m="real" title="The sky as it looks from where you are">Real sky</button><button data-m="chart" title="All stars at full strength, also those below the horizon">Chart</button></span><span aria-label="Look toward"><button data-a="0">N</button><button data-a="90">E</button><button data-a="180">S</button><button data-a="270">W</button><button data-a="up">Up</button></span><details class="layers"><summary>Show</summary><div id="layerList"></div></details></div><div class="mapfoot"><div id="timebar"></div><div id="mapinfo" class="mapinfo"></div></div><div id="follow" hidden></div><div id="liveView" hidden></div></div>
     <aside>
-      <div id="object"></div>
-      <div id="sideTabs" class="tabs"><button data-t="find" class="on">Find</button><button data-t="events">Events</button><button data-t="camera">Camera</button></div>
+      <div id="sideTabs" class="tabs"><button data-t="find" class="on">Find</button><button data-t="info">Info</button><button data-t="events">Events</button><button data-t="camera">Camera</button></div>
       <div id="findPane" class="pane">
         <div class="find">
           <input id="search" type="search" placeholder="Find a star, planet, M 42, NGC 7000" autocomplete="off" spellcheck="false">
@@ -40,6 +39,7 @@
         </div>
         <ul id="list"></ul>
       </div>
+      <div id="object" class="pane" hidden></div>
       <div id="eventPane" class="pane" hidden></div>
       <div id="cameraStage"></div>
       <div id="cameraSmall"></div>
