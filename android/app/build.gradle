@@ -27,7 +27,7 @@ android {
         debug { applicationIdSuffix ".debug" }
         release { signingConfig signingConfigs.findByName("release") }
     }
-    lint { disable "SetJavaScriptEnabled", "OldTargetApi" }
+    lint { textReport true; disable "SetJavaScriptEnabled", "OldTargetApi" }
 }
 
 tasks.named("preBuild") { doFirst { if (!file("src/main/assets/www/index.html").exists()) throw new GradleException("Run this first: cd app && npm ci && npm run android") } }

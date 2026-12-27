@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci && npm run android
         working-directory: app
@@ -27,8 +27,11 @@ jobs:
             echo "ANDROID_KEYSTORE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
           fi
       - name: Build
-        run: ./gradlew --no-daemon lintRelease assembleRelease assembleDebug
+        run: ./gradlew --no-daemon --continue lintRelease assembleRelease assembleDebug
         working-directory: android
+      - name: Show what lint found
+        if: always()
+        run: cat android/app/build/reports/lint-results-release.txt || true
       - run: |
           mkdir out && cp android/app/build/outputs/apk/debug/app-debug.apk out/
           cp android/app/build/outputs/apk/release/app-release.apk out/Hadley-Ecliptic.apk || cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/Hadley-Ecliptic-unsigned.apk

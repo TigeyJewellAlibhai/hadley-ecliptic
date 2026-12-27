@@ -210,7 +210,7 @@ final class Page {
         BluetoothAdapter radio = ble.radio();
         if (radio == null) { back.give(null, new Exception("This phone has no Bluetooth that the app can use")); return; }
         String[] names = Build.VERSION.SDK_INT >= 31 ? new String[] {Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT} : new String[] {Manifest.permission.ACCESS_FINE_LOCATION};
-        boolean all = true; for (String n : names) all &= app.checkSelfPermission(n) == 0;
+        boolean all = true; for (String n : names) all &= app.checkSelfPermission(n) == android.content.pm.PackageManager.PERMISSION_GRANTED;
         Runnable on = () -> {
             if (radio.isEnabled()) { then.run(); return; }
             if (window == null || away) { back.give(null, new Exception("Bluetooth is turned off")); return; }

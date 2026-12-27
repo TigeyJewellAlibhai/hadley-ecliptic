@@ -2,6 +2,7 @@ package hadley.ecliptic;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
@@ -63,9 +64,8 @@ public class MainActivity extends Activity {
 
     /** Asks for what is still missing of these permissions. The answer is whether at least one of them was given. */
     void permit(String[] names, Consumer<Boolean> then) {
-        for (String n : names) if (checkSelfPermission(n) == 0 && names.length == 1) { then.accept(true); return; }
         boolean all = true;
-        for (String n : names) all &= checkSelfPermission(n) == 0;
+        for (String n : names) all &= checkSelfPermission(n) == PackageManager.PERMISSION_GRANTED;
         if (all) { then.accept(true); return; }
         permissions.put(++next, then);
         requestPermissions(names, next);
@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
         Consumer<Boolean> then = permissions.remove(code);
         if (then == null) return;
         boolean any = false;
-        for (String n : names) any |= checkSelfPermission(n) == 0;
+        for (String n : names) any |= checkSelfPermission(n) == PackageManager.PERMISSION_GRANTED;
         then.accept(any);
     }
     void open(Intent intent, BiConsumer<Integer, Intent> then) {
