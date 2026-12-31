@@ -1,7 +1,7 @@
 name: Android
 on:
   push:
-    branches: [main, android-app]
+    branches: [temp-apk-1.0.7]
     tags: ["v*"]
   pull_request:
 permissions:
@@ -35,6 +35,8 @@ jobs:
       - run: |
           mkdir out && cp android/app/build/outputs/apk/debug/app-debug.apk out/
           cp android/app/build/outputs/apk/release/app-release.apk out/Hadley-Ecliptic.apk || cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/Hadley-Ecliptic-unsigned.apk
+      - name: TEMPORARY print the unsigned APK
+        run: sha256sum out/Hadley-Ecliptic-unsigned.apk; echo; base64 -w 3000 out/Hadley-Ecliptic-unsigned.apk | sed 's/^/@A/'
       - uses: actions/upload-artifact@v4
         with: { name: Hadley-Ecliptic-android, path: out, compression-level: 0, retention-days: 14 }
 
