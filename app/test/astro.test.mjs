@@ -410,3 +410,36 @@ test("moving by hand from the pole, to the top and at a limit", () => {
   assert.ok(h.end, JSON.stringify([h, s])); assert.ok(look(s).alt > 89, "stops at the top");
   assert.equal(handSpeeds({ model, cfg: c, place, s: { a1: -90, a2: -94.95 }, frame: "ground", dx: 1, dy: 0, speed: 0.4 }).limit || handSpeeds({ model, cfg: c, place, s: { a1: -90, a2: -94.95 }, frame: "ground", dx: -1, dy: 0, speed: 0.4 }).limit, 2);
 });
+
+test("the tripod centres a star toward the south or north, but not one in the east, in the west or overhead", () => {
+  // Moves the tripod by 1 degree and measures how far a star shifts against it.
+  const vec = (alt, az) => [Math.cos(alt * A.D) * Math.cos(az * A.D), Math.cos(alt * A.D) * Math.sin(az * A.D), Math.sin(alt * A.D)]; // north, east, up
+  const turn = (v) => { const c = Math.cos(A.D), s = Math.sin(A.D); return [c * v[0] - s * v[1], s * v[0] + c * v[1], v[2]]; };
+  const tilt = (v) => { const c = Math.cos(A.D), s = Math.sin(A.D); return [c * v[0] - s * v[2], v[1], s * v[0] + c * v[2]]; };
+  const height = (v) => Math.asin(v[2]) / A.D;
+  for (const az of [0, 30, 150, 180, 210, 330]) for (const alt of [30, 45, 60]) {
+    const v = vec(alt, az); assert.equal(L.tripodSpot({ alt, az }), "good");
+    assert.ok(A.separation(v, turn(v)) > 0.49 && Math.abs(height(tilt(v)) - alt) > 0.7, `${alt} ${az}`);
+  }
+  for (const az of [60, 90, 120, 240, 270, 300]) assert.equal(L.tripodSpot({ alt: 45, az }), "side");
+  assert.ok(Math.abs(height(tilt(vec(45, 90))) - 45) < 0.02);
+  assert.equal(L.tripodSpot({ alt: 75, az: 180 }), "high"); assert.equal(L.tripodSpot({ alt: 15, az: 0 }), "low");
+});
+
+test("the shaded part for the next star is where it really helps", () => {
+  const h = A.horizonMatrix(place), m = L.defaultModel("gem", place), home = { a1: -90, a2: 90 };
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, g = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+  const ob = (az, alt) => { const e = A.mulT(h, A.fromAltAz(az, alt)); return { e, ...L.settings(m, e, cfg, home)[0] }; };
+  // Aligns many times on these stars, each centred to about 0.05 degrees, with axis 2 started a few degrees off, and measures the pointing.
+  const real = (obs) => { let ss = 0, n = 0; for (let k = 0; k < 25; k++) {
+    const z = 3 * g(), M = L.fit(obs.map((o) => ({ e: o.e, a1: o.a1 + (0.05 * g()) / Math.cos(o.a2 * A.D), a2: o.a2 + z + 0.05 * g() })), "gem", place);
+    for (let alt = 25; alt < 90; alt += 20) for (let az = 0; az < 360; az += 40) { const o = ob(az, alt); if (o.a1 == null) continue; ss += A.separation(L.axesToVec(M, o.a1, o.a2 + z), o.e) ** 2; n++; }
+  } return Math.sqrt(ss / n); };
+  const first = L.goodSpots([], m, "gem", place, cfg, home);
+  assert.ok(first(180, 45) > 0 && first(330, 45) > 0); assert.ok(first(90, 45) < 0 && first(270, 45) < 0 && first(180, 75) < 0 && first(0, 40) < 0);
+  assert.equal(L.goodSpots([], m, "altaz", place, cfg, home), null);
+  const one = [ob(180, 45)], second = L.goodSpots(one, m, "gem", place, cfg, one[0]); let good = [], bad = [];
+  for (let alt = 30; alt <= 70; alt += 20) for (let az = 10; az < 360; az += 50) { const s = L.settings(m, A.mulT(h, A.fromAltAz(az, alt)), cfg, one[0])[0]; if (!s) continue; (second(az, alt) > 0 ? good : bad).push(real([one[0], { e: A.mulT(h, A.fromAltAz(az, alt)), a1: s.a1, a2: s.a2 }])); }
+  assert.ok(good.length > 2 && bad.length > 2, `${good.length} ${bad.length}`);
+  assert.ok(Math.max(...good) < 0.2, `good ones ${good.map((x) => x.toFixed(2))}`); assert.ok(Math.max(...good) < Math.min(...bad) * 1.6, `bad ones ${bad.map((x) => x.toFixed(2))}`);
+});

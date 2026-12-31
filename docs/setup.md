@@ -19,6 +19,17 @@ Axis 1 has to point at the celestial pole: true north, very close to Polaris, or
 
 Within a few degrees is fine, because the star alignment measures and corrects the rest. A tripod tilted this far tips over more easily, so put one leg under the side it leans toward and check the balance before letting go.
 
+## Centring the first star with the tripod
+
+After the start position is set, the first star is often a few degrees off, because the mount stands slightly wrong. On an equatorial mount, moving the tripod is then quicker than the buttons, and it corrects what is really wrong.
+
+1. Take the Barlow out. On the **Align** tab, slew to a bright star in the shaded parts of the map: toward the south or north, 30 to 60° up. In the east or west, tilting the tripod north or south barely moves a star, and overhead turning it barely does.
+2. Turn and tilt the tripod until the star is close to the middle. Hold the scope meanwhile, because a tilted tripod tips over easily.
+3. Lock the tripod, finish with the buttons and press **It is centred**.
+4. Do not move the tripod after that. Centre the second and third star with the buttons only. If the tripod gets bumped, remove the stars on the Alignments tab and start again.
+
+Do not skip the second star. With one star everything can look right while axis 1 still points the wrong way, because a start position that is slightly off looks the same as a tripod that is. If the first star is more than about 5° off, check the tilt, true north and the start position before moving the tripod.
+
 ## Hardware defaults
 
 The motor steps and the ESP32 pins are those of the mount that this was made for. All of them can be changed on the Settings page. The Setup page works the steps out for each axis from the motor, microsteps and gears, or corrects them from a measured turn, for one axis or both.

@@ -1,6 +1,6 @@
 // Works out how the mount sits under the sky from stars the user has centred.
 // Each observation is { e, a1, a2 }: the star's hour angle frame vector and the axis angles.
-import { D, dot, mul, mulT, separation, horizonMatrix, toAltAz, wrap180 } from "./astro.js";
+import { D, dot, mul, mulT, separation, horizonMatrix, fromAltAz, toAltAz, wrap180 } from "./astro.js";
 
 export const axisVec = (a1, a2) => [Math.cos(a2 * D) * Math.cos(a1 * D), -Math.cos(a2 * D) * Math.sin(a1 * D), Math.sin(a2 * D)];
 
@@ -25,6 +25,52 @@ export function settings(model, e, cfg, ref) {
       if (a1 >= cfg.min1 && a1 <= cfg.max1 && a2 >= cfg.min2 && a2 <= cfg.max2) out.push({ a1, a2, cost: Math.max(Math.abs(a1 - ref.a1), Math.abs(a2 - ref.a2)) });
     }
   return out.sort((a, b) => a.cost - b.cost);
+}
+
+// How well turning and tilting the tripod can centre something, on an equatorial mount. Turning moves it by the cosine of its height,
+// tilting north-south moves it up or down by the cosine of its direction. "side": due east or west tilting does little. "high": near overhead turning does little.
+export function tripodSpot({ alt, az }) {
+  if (alt > 60) return "high";
+  return Math.abs(Math.cos(az * D)) < Math.SQRT1_2 ? "side" : alt < 30 ? "low" : "good";
+}
+
+// How much a next star would help, given the stars centred so far (obs). Returns a function of a direction e and the axis angles there:
+// the pointing error to expect over the whole sky, in degrees, once a star there is centred as well.
+// The unknowns are a small turn of the mount and the zero of axis 2, the same ones that solve() works out.
+export function nextError(obs, model, place, cfg) {
+  const rows = (a1, a2) => { // how the direction (a1, a2) shifts with each unknown
+    const b = a2 - model.z, [x, y, w] = axisVec(a1, b), s = Math.sin(b * D);
+    return [[0, w, -y, -s * Math.cos(a1 * D)], [-w, 0, x, s * Math.sin(a1 * D)], [y, -x, 0, Math.cos(b * D)]];
+  };
+  const add = (H, J, f) => { for (const r of J) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) H[i][j] += f * r[i] * r[j]; return H; };
+  const zero = () => [0, 1, 2, 3].map(() => [0, 0, 0, 0]), CENTRED = 1 / 0.05 ** 2, h = horizonMatrix(place), sky = zero();
+  let n = 0;
+  for (let alt = 25; alt < 90; alt += 15) for (let az = 0; az < 360; az += 20 / Math.cos(alt * D)) {
+    const at = settings(model, mulT(h, fromAltAz(az, alt)), cfg, { a1: 0, a2: 0 })[0]; if (at) { add(sky, rows(at.a1, at.a2), 1); n++; }
+  }
+  const known = zero(); known[3][3] = 1 / ZERO2_SIGMA ** 2; for (let i = 0; i < 3; i++) known[i][i] = 1 / 20 ** 2; // hardly anything is taken for granted about how the mount stands
+  for (const o of obs) add(known, rows(o.a1, o.a2), CENTRED);
+  return ({ a1, a2 }) => { // the trace of (information)^-1 * sky
+    const H = add(known.map((r) => [...r]), rows(a1, a2), CENTRED), B = sky.map((r) => [...r]);
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) if (k !== i) { const f = H[k][i] / H[i][i]; for (let j = 0; j < 4; j++) { H[k][j] -= f * H[i][j]; B[k][j] -= f * B[i][j]; } }
+    return Math.sqrt([0, 1, 2, 3].reduce((t, i) => t + B[i][i] / H[i][i], 0) / Math.max(1, n));
+  };
+}
+
+// The part of the sky to take the next star from: a function of azimuth and altitude that is above 0 inside it. ref: the axis angles now.
+// The first star on an equatorial mount goes where the tripod can centre it, any later one where it helps the pointing most.
+export const LOWEST = 25, HIGHEST = 75;
+export function goodSpots(obs, model, mount, place, cfg, ref) {
+  const h = horizonMatrix(place), at = (az, alt) => settings(model, mulT(h, fromAltAz(az, alt)), cfg, ref)[0];
+  if (!obs.length) {
+    if (mount === "altaz") return null;
+    const pole = fromAltAz(place.lat < 0 ? 180 : 0, Math.abs(place.lat)); // close to the pole a star says little about how far axis 1 has turned
+    return (az, alt) => (at(az, alt) ? Math.min(45 - Math.abs(wrap180(2 * az)) / 2, alt - 30, 60 - alt, separation(fromAltAz(az, alt), pole) - 10) : -5);
+  }
+  const error = nextError(obs, model, place, cfg), spot = (az, alt) => { const a = at(az, alt); return a ? error(a) : Infinity; };
+  let best = Infinity; for (let alt = LOWEST; alt <= HIGHEST; alt += 5) for (let az = 0; az < 360; az += 10) best = Math.min(best, spot(az, alt));
+  const most = best * (obs.length === 1 ? 1.5 : 1.15); // the third star and later ones matter less, and nearly anywhere
+  return (az, alt) => (alt < LOWEST || alt > HIGHEST ? -1 : Math.max(-1, (most - spot(az, alt)) / best));
 }
 
 // Best rotation taking the e vectors onto the m vectors (Horn's quaternion method).

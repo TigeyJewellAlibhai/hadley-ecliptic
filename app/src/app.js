@@ -109,6 +109,7 @@ function refreshSky(m = st.view === "align" ? amap : map) {
   m.selected = chosen ? positionOf(chosen, t, place()) : null;
   if (m === amap) {
     m.marks = st.obs.map((x, i) => ({ ...positionOf(byKey(x.key), t, place()), text: String(i + 1), done: true }));
+    m.spots = st.alignTarget || (st.alignTab || "align") !== "align" ? null : goodSpots()?.map;
     if (!st.alignTarget && !st.alignSel) m.marks.push(...alignStars().slice(0, 6).map(({ w }) => ({ ra: w.ra, dec: w.dec })));
   }
   m.draw();
@@ -306,7 +307,7 @@ async function confirmStart() {
   st.obs = []; st.alignTarget = st.alignSel = st.swap = null; st.alignTab = "align";
   await sendModel(L.defaultModel(mountName(), place()));
   st.status = await send("status"); keepStars();
-  toast("Start position set"); render.state(); render.align();
+  toast("Start position set"); render.state(); render.align(); faceNext();
 }
 // Adds what is in the middle of the view to the alignment, or measures an earlier entry again.
 async function record(o, replace) {
@@ -315,7 +316,7 @@ async function record(o, replace) {
   if (replace == null) { const i = st.obs.findIndex((x) => x.key === o.key); if (i >= 0) replace = i; } // the same star again replaces its old measurement
   const x = { key: o.key, name: o.name, e: pointAt(o, t).vec, a1: s.a1, a2: s.a2, t: t.getTime() };
   if (replace == null) st.obs.push(x); else st.obs[replace] = x;
-  await refit();
+  await refit(); if (replace == null) faceNext();
   toast(replace == null ? `${o.name} added` : `${o.name} measured again`);
 }
 // Starts over from a first guess, without stars.
@@ -338,9 +339,21 @@ function alignPick(o) {
 }
 // Slews to an object and then waits for the user to centre it.
 async function alignOn(o, replace) { if (await goTo(o)) { st.alignTarget = { o, replace }; st.alignSel = null; st.alignTab = "align"; render.align(); } }
+// Only the first star may be centred by moving the tripod, because that spoils every star measured before. An alt-az base has to stay level.
+const tripodStar = (key, replace) => eq() && st.obs.every((x, i) => i === replace || x.key === key);
+// Where the next star should be, shaded on the map. Worked out again when the stars, the mount or the Sun have moved.
+let spots = null;
+function goodSpots() {
+  const s = st.status; if (!link.kind || !s?.posKnown || !st.model || !st.cfg || !st.place || st.swap != null) return null;
+  const key = JSON.stringify([st.obs.map((x) => [x.a1, x.a2]), st.model.r, st.model.z, mountName(), place(), st.cfg, Math.round(s.a1 / 5), Math.round(s.a2 / 5), Math.floor(now() / 60000), guard.filter]);
+  if (spots?.key === key) return spots;
+  const inside = L.goodSpots(st.obs, st.model, mountName(), place(), st.cfg, s), h = S.horizonMatrix(place()), step = 5, rows = [];
+  if (inside) for (let alt = L.LOWEST - step; alt <= L.HIGHEST + step; alt += step) rows.push([...Array(360 / step)].map((_, j) => (guard.tooClose(S.mulT(h, S.fromAltAz(j * step, alt))) ? -1 : inside(j * step, alt))));
+  return (spots = { key, inside, map: inside && { from: L.LOWEST - step, step, rows } });
+}
 function alignStars() {
-  const t = now(), out = [];
-  for (let i = 0; i < 90 && out.length < 12; i++) {
+  const t = now(), out = [], inside = goodSpots()?.inside;
+  for (let i = 0; i < 90 && (inside || out.length < 12); i++) {
     const o = lookup({ star: i }); if (!catalog.stars[i][4]) continue;
     const w = where(o, t); if (w.alt < 25 || w.alt > 80) continue;
     const p = pointAt(o, t); if (st.cfg && st.model && !L.settings(st.model, p.vec, st.cfg, { a1: 0, a2: 0 }).length) continue;
@@ -348,10 +361,17 @@ function alignStars() {
     const gap = Math.min(90, ...st.obs.map((x) => S.separation(x.e, p.vec))); if (gap < 12) continue;
     out.push({ o, w, gap, score: (o.mag ?? 0) - gap / 20 });
   }
-  return out.sort((a, b) => a.score - b.score);
+  out.sort((a, b) => a.score - b.score);
+  const good = inside ? out.filter(({ w }) => inside(w.az, w.alt) > 0) : [];
+  return good.length > 2 ? good : out;
 }
 
+// Turns the map to the best next star, so that the shaded part is in sight.
+function faceNext() { const next = goodSpots()?.map && alignStars()[0]; if (next) amap.centre(next.w.ra, next.w.dec); }
+
 const compass = (az) => ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"][Math.round(az / 45) % 8];
+// Why the tripod is no good for centring this one, if so.
+const tripodNo = (w) => ({ side: `It is toward the ${Math.sin(w.az * S.D) > 0 ? "east" : "west"}, where tilting the tripod barely moves it.`, high: "It is high up, where turning the tripod barely moves it." })[L.tripodSpot(w)];
 const quality = (n, m) => (!n ? "" : n === 1 ? "Pointing is good near this one. Add another, well apart from it, to cover the whole sky." : m.rms < 0.05 ? "Excellent. Everything should land in a low-power eyepiece." : m.rms < 0.2 ? "Good enough to find things with a low-power eyepiece." : "The stars do not agree well with each other.");
 
 function alignOrient(el, { on, lost }) {
@@ -370,8 +390,11 @@ function alignStep(el, { n, m, on, lost, resume }) {
   if (lost && !resume) { el.innerHTML = '<h3>Start position first</h3><p>The mount needs to know roughly where it points before it can find a star.</p><button class="primary" id="toOrient">Show me how to place it</button>'; $("#toOrient").onclick = () => { st.alignTab = "orient"; render.align(); }; return; }
   const t = st.alignTarget, o = st.alignSel;
   if (t) {
-    const slewing = st.status.state === "slewing" || !!trip;
-    el.innerHTML = `<h3>${slewing ? "Slewing to" : "Centre"} ${esc(t.o.name)}</h3><p>${slewing ? "Wait for it to arrive." : `Find ${esc(t.o.name)} in the finder, then in the eyepiece. Bring it to the middle with the buttons below, slower as you get close.`}</p><div class="row"><button class="primary" id="centredBtn" ${slewing ? "disabled" : ""}>It is centred</button><button id="cancelBtn">Cancel</button></div>${t.replace != null ? `<p class="dim" style="margin-top:10px">This replaces measurement ${t.replace + 1}.</p>` : ""}`;
+    const slewing = st.status.state === "slewing" || !!trip, first = tripodStar(t.o.key, t.replace), no = first && tripodNo(where(t.o)), name = esc(t.o.name);
+    const how = !first ? `Bring it to the middle with the buttons below, slower as you get close.</p>${st.obs.length ? '<p class="dim">Do not move the tripod. That would spoil the stars you already centred.</p>' : ""}`
+      : no ? `Bring it to the middle with the buttons below, slower as you get close.</p><p class="dim">${no} To move the tripod instead, cancel and choose a star toward the south or north, 30 to 60° up.</p>`
+      : `Leave the Barlow out for now.</p><p>If it is a few degrees off, moving the tripod is quicker than the buttons:</p><ol><li><b>Turn and tilt the tripod</b> until ${name} is close to the middle. Hold the scope while you do, because a tilted tripod tips over easily.</li><li><b>Lock the tripod.</b> From here on it must not move.</li><li><b>Finish with the buttons below</b>, slower as you get close.</li></ol><p class="dim">More than about 5° off? Check the tilt, true ${place().lat < 0 ? "south" : "north"} and the start position on the Position tab first.</p>`;
+    el.innerHTML = `<h3>${slewing ? "Slewing to" : "Centre"} ${esc(t.o.name)}</h3><p>${slewing ? "Wait for it to arrive." : `Find ${name} in the finder, then in the eyepiece. ${how}`}${slewing ? "</p>" : ""}<div class="row"><button class="primary" id="centredBtn" ${slewing ? "disabled" : ""}>It is centred</button><button id="cancelBtn">Cancel</button></div>${t.replace != null ? `<p class="dim" style="margin-top:10px">This replaces measurement ${t.replace + 1}.</p>` : ""}`;
     $("#centredBtn").onclick = (e) => attempt(() => record(t.o, t.replace), e.target);
     $("#cancelBtn").onclick = () => { st.alignTarget = null; render.align(); };
     return;
@@ -387,7 +410,7 @@ function alignStep(el, { n, m, on, lost, resume }) {
       $("#syncBtn").onclick = (e) => attempt(() => resync(o), e.target);
     } else {
       const used = st.obs.findIndex((x) => x.key === o.key);
-      el.innerHTML = `${head}${used >= 0 ? `<p>Already used as number ${used + 1}. Centring it again replaces that measurement.</p>` : /Galaxy|ebula|luster/.test(o.kind || "") ? '<p class="dim">It has no sharp middle, so a star or planet aligns better.</p>' : ""}<div class="row"><button class="primary" id="slewBtn" ${low ? "disabled" : ""}>Slew to it</button><button id="hereBtn" ${low ? "disabled" : ""}>It is already centred</button>${back}</div>`;
+      el.innerHTML = `${head}${used >= 0 ? `<p>Already used as number ${used + 1}. Centring it again replaces that measurement.</p>` : /Galaxy|ebula|luster/.test(o.kind || "") ? '<p class="dim">It has no sharp middle, so a star or planet aligns better.</p>' : ""}${!low && tripodStar(o.key) && tripodNo(w) ? `<p class="dim">${tripodNo(w)} For the first star, one toward the south or north and 30 to 60° up is better.</p>` : ""}${!low && n && used < 0 && spots?.inside && !(spots.inside(w.az, w.alt) > 0) ? `<p class="dim">It is outside the shaded part of the map, so it helps less than a star in there.</p>` : ""}<div class="row"><button class="primary" id="slewBtn" ${low ? "disabled" : ""}>Slew to it</button><button id="hereBtn" ${low ? "disabled" : ""}>It is already centred</button>${back}</div>`;
       $("#slewBtn").onclick = (e) => attempt(() => alignOn(o), e.target);
       $("#hereBtn").onclick = (e) => attempt(() => record(o), e.target);
     }
@@ -395,7 +418,7 @@ function alignStep(el, { n, m, on, lost, resume }) {
     return;
   }
   const title = st.swap != null ? `What was number ${st.swap + 1} really?` : resume ? "Pick up where you left off" : ["Choose your first star", "Add a second star", "Add a third star"][n] || "Add another star";
-  const hint = st.swap != null ? "Click the star or planet that you had centred." : resume ? "The mount restarted but remembers its alignment. Click any star you can see, centre it and sync." : n ? quality(n, m) + (m.rms >= 0.2 ? " See the Alignments tab." : "") : "Click anything on the map, or take one of these bright stars. They are ringed on the map.";
+  const hint = st.swap != null ? "Click the star or planet that you had centred." : resume ? "The mount restarted but remembers its alignment. Click any star you can see, centre it and sync." : n === 1 ? `Do not skip this one: with one star everything can look right while axis 1 still points the wrong way. The shaded part of the map is where it helps most. ${eq() ? "Leave the tripod where it is and use only the buttons. " : ""}If the tripod gets bumped, remove the stars on the Alignments tab and start again.` : n ? quality(n, m) + (m.rms >= 0.2 ? " See the Alignments tab." : "") + (n === 2 ? " A third star" : " Another star") + " helps most in the shaded part of the map." : `${eq() ? "Best is a bright star in the shaded parts of the map, toward the south or north and 30 to 60° up. Then you can centre it by moving the tripod, which barely works in the east, in the west or overhead. " : ""}Click anything on the map, or take one of these bright stars. They are ringed on the map.`;
   el.innerHTML = `<h3>${title}</h3><p>${hint}</p><input type="search" id="alignFind" placeholder="Or find by name" autocomplete="off" spellcheck="false" aria-label="Find an object to align on"><div id="alignPicks"></div>${st.swap != null ? '<button id="noSwap">Cancel</button>' : ""}`;
   const picks = () => {
     const q = norm($("#alignFind").value), rows = q ? search(q, now(), true).filter(({ w }) => w.alt > 0).slice(0, 12) : alignStars().slice(0, 6);

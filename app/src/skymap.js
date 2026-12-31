@@ -28,6 +28,7 @@ export class SkyMap {
   following = false; onFree = null; asleep = false; // onFree: called when a finger drags the map away from what the phone points at
   layers = {}; sats = []; showers = []; // layers: { name: false } hides a kind. sats and showers: { key, name, ra, dec, ... }
   selected = null; scope = null; marks = []; planets = []; // marks: { ra, dec, text, done } of alignment stars used and suggested
+  spots = null; // { from, step, rows }: a shaded part of the sky. rows[i][j] is above 0 inside it, at altitude from + i * step and azimuth j * step
   visibleHits = [];
   constructor(canvas, catalog, onSelect) {
     this.c = canvas; this.g = canvas.getContext("2d"); this.cat = catalog; this.onSelect = onSelect;
@@ -74,6 +75,7 @@ export class SkyMap {
     for (let a = 30; a < 90; a += 30) path([...Array(73)].map((_, i) => P(fromAltAz(i * 5, a))));
     for (let a = 0; a < 360; a += 45) path([...Array(19)].map((_, i) => P(fromAltAz(a, i * 5))));
     g.stroke();
+    if (this.spots) this.#shade(P, w, h);
     // constellations
     g.strokeStyle = "rgba(120,150,200,.28)"; g.beginPath();
     if (on("lines")) for (const l of this.lineVec) path(l.map((v) => P(mul(M, v))));
@@ -142,6 +144,20 @@ export class SkyMap {
     const g = this.g, x = w / 2, y = h / 2; g.strokeStyle = "rgba(233,228,214,.6)"; g.lineWidth = 1; g.beginPath(); g.arc(x, y, 22, 0, 7); g.stroke();
     if (!this.selected) return; const n = this.horizonOf(this.selected.ra, this.selected.dec), { az, alt } = this.view, off = Math.acos(Math.max(-1, Math.min(1, dot(n, fromAltAz(az, alt))))) / D, p = P(n, true); if (p[0] > 10 && p[1] > 10 && p[0] < w - 10 && p[1] < h - 10 && off < 100) return;
     const a = Math.atan2(p[1] - y, p[0] - x), r = Math.min(w, h) * 0.36; g.save(); g.translate(x + Math.cos(a) * r, y + Math.sin(a) * r); g.fillStyle = "#e9e4d6"; g.textAlign = "center"; g.fillText(`${Math.round(off)}°`, -Math.cos(a) * 26, -Math.sin(a) * 26 + 5); g.rotate(a); g.beginPath(); g.moveTo(16, 0); g.lineTo(-8, -11); g.lineTo(-3, 0); g.lineTo(-8, 11); g.closePath(); g.fill(); g.restore();
+  }
+  // Fills where the values of "spots" are above 0, and draws the edge of it. Each cell is cut along the line where they cross 0.
+  #shade(P, w, h) {
+    const g = this.g, { from, step, rows } = this.spots, n = rows[0].length, edge = [];
+    g.beginPath();
+    for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j < n; j++) {
+      const c = [[0, 0], [0, 1], [1, 1], [1, 0]].map(([a, b]) => ({ az: (j + b) * step, alt: from + (i + a) * step, v: rows[i + a][(j + b) % n] })), out = [], cut = [];
+      c.forEach((p, k) => { const q = c[(k + 1) % 4], to = (f) => fromAltAz(p.az + (q.az - p.az) * f, p.alt + (q.alt - p.alt) * f);
+        if (p.v > 0) out.push(to(0)); if (p.v > 0 !== q.v > 0) { const x = to(p.v / (p.v - q.v)); out.push(x); cut.push(x); } });
+      if (out.length < 3) continue; const pts = out.map((x) => P(x)); if (pts.some((p) => !p || Math.abs(p[0]) > 9 * w || Math.abs(p[1]) > 9 * h)) continue;
+      pts.forEach((p, k) => (k ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); for (let k = 0; k + 1 < cut.length; k += 2) edge.push([P(cut[k]), P(cut[k + 1])]);
+    }
+    g.fillStyle = "rgba(134,201,143,.15)"; g.fill();
+    g.strokeStyle = "rgba(134,201,143,.6)"; g.lineWidth = 1.3; g.beginPath(); for (const [a, b] of edge) { g.moveTo(...a); g.lineTo(...b); } g.stroke();
   }
   // The part of the sky that a shower's meteors come from.
   #radiant(P, s, real, inside, hits, name) {
