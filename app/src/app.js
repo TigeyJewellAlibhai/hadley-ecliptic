@@ -1005,7 +1005,7 @@ function aim() {
   return best && said(best.o, !best.on);
 }
 const gallery = makeGallery({ $, api, esc, attempt, toast, view: () => st.view });
-const camera = makeCamera({ $, api, esc, store, attempt, toast, confirmBox, show, view: () => st.view, tabOpen: side, gallery, tab: () => st.side, target: () => st.sel, goTo: (b) => attempt(async () => { const o = st.sel; if (await goTo(o)) toast(`Slewing to ${o.name}`); }, b), aim });
+const camera = makeCamera({ $, api, esc, store, attempt, toast, confirmBox, dialog, show, view: () => st.view, tabOpen: side, gallery, tab: () => st.side, target: () => st.sel, goTo: (b) => attempt(async () => { const o = st.sel; if (await goTo(o)) toast(`Slewing to ${o.name}`); }, b), aim });
 
 // ---------------------------------------------------------------- start
 $("nav").onclick = (e) => e.target.dataset.view && show(e.target.dataset.view);

@@ -25,7 +25,7 @@ No telescope yet? Press Connect, then "Try the demo mount".
 - **Tilt sensor and compass** (optional) that show live how far the mount has to be raised or turned.
 - **Keeps away from the Sun**, on the way as well as at the end, until you slide over "Sun filter".
 - **Stops by itself** when the connection is lost, and warns before the tube could touch the mount.
-- **Camera control over Wi-Fi**: single pictures and series at intervals from the Sky page, with shutter speed, ISO, picture quality and Bulb exposures of up to an hour. A large live view, with 5× and 10× zoom, helps with framing and focusing. Made for the Canon EOS 250D.
+- **Camera control over Wi-Fi**: single pictures and series at intervals from the Sky page, with shutter speed, ISO, picture quality and Bulb exposures of up to an hour. Presets for bright and faint stars, and your own. A large live view, with 5× and 10× zoom, helps with framing and focusing. Made for the Canon EOS 250D.
 - **Gallery**: pictures are saved on the computer, in a folder of your choice, and labelled with the star or object that the telescope is on.
 - **On a phone, the sky follows where you point it**, like a window. An arrow leads to the object you chose.
 - **Night mode** in red, and layouts for laptops, tablets and phones.

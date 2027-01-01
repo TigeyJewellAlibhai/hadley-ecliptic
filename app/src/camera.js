@@ -1,7 +1,8 @@
 // The Camera setup page and the Camera tab on the Sky page. Both show the state that the main process sends (camera/index.js).
-export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, show, view, tabOpen, gallery, tab, target, goTo, aim }) {
+import { STARTERS, wanted, fits, summary } from "./presets.js";
+export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, dialog, show, view, tabOpen, gallery, tab, target, goTo, aim }) {
   let s = { phase: "off" }, ahead = 0, kinds = [], search = null; // ahead: how far the main process's clock is from this one, close to 0
-  const mine = { hold: 60, count: 10, every: 60, save: true, swapped: false, cross: true, large: false, kind: "", host: "", ...store.get("camera", {}) }, keep = () => store.set("camera", mine);
+  const mine = { hold: 60, count: 10, every: 60, save: true, swapped: false, cross: true, large: false, kind: "", host: "", presets: [], preset: "", ...store.get("camera", {}) }, keep = () => store.set("camera", mine);
   const time = (sec) => (sec < 60 ? `${Math.round(sec)} s` : sec < 3600 ? `${Math.floor(sec / 60)} min${Math.round(sec % 60) ? ` ${Math.round(sec % 60)} s` : ""}` : `${Math.floor(sec / 3600)} h ${Math.round((sec % 3600) / 60)} min`);
   const manual = () => s.dial === "M", working = () => !!(s.busy || s.run);
 
@@ -9,6 +10,23 @@ export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, sho
   const picker = (key, name) => { const o = s.options[key]; return o.list.length ? `<label><span>${name}</span><select data-set="${key}">${o.list.some((x) => x.value === o.value) ? "" : `<option value="${esc(o.value)}">${esc(o.label)}</option>`}${o.list.map((x) => `<option value="${esc(x.value)}">${esc(x.label)}</option>`).join("")}</select></label>` : ""; };
   const typed = (key, name, low, high) => `<label><span>${name}</span><input type="number" data-own="${key}" min="${low}" max="${high}" step="1" value="${esc(mine[key])}"></label>`;
   const exposure = () => `${manual() ? "" : `<p class="note small">The camera's dial is on ${esc(s.dial || "another mode")}. Turn it to M to choose the exposure here.</p>`}<div class="fields shots">${picker("shutter", "Shutter speed")}${s.bulb ? typed("hold", "Bulb exposure, seconds", 1, 3600) : ""}${picker("iso", "ISO")}${picker("aperture", "Aperture")}${picker("quality", "Saves")}</div>`;
+  const presets = () => [...STARTERS, ...mine.presets], own = (p) => mine.presets.includes(p);
+  // The preset that all settings agree with now. Several can, and then it is the one chosen last.
+  const current = () => { const all = presets().filter((p) => fits(p, s.options, mine)); return all.find((p) => p.id === mine.preset) || all[0]; };
+  const presetPicker = () => { const group = (name, list) => (list.length ? `<optgroup label="${name}">${list.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</optgroup>` : ""); return `<div class="presets"><label><span>Preset</span><select data-preset><option value="" disabled>Your own settings</option>${group("To try, from the Capella pictures", STARTERS)}${group("Saved by you", mine.presets)}</select></label><button data-do="keep">Save as preset</button><button data-do="drop" hidden>Delete</button></div><p class="small dim" data-about></p>`; };
+  async function usePreset(p) {
+    if (!manual()) throw new Error("Turn the camera's dial to M first"); const w = wanted(p, s.options); if (!w) throw new Error("The camera does not offer these settings now");
+    for (const k of ["shutter", "iso"]) if (s.options[k].value !== w[k]) await api.cameraSet(k, w[k]);
+    Object.assign(mine, { preset: p.id, count: p.count, every: p.every }, p.shutter === "Bulb" ? { hold: p.hold } : {}); keep(); $("#cameraPane").dataset.key = ""; draw();
+  }
+  async function keepPreset() {
+    const now = { shutter: s.bulb ? "Bulb" : s.options.shutter.label, iso: s.options.iso.label, count: Math.round(+mine.count) || 0, every: +mine.every || 0, ...(s.bulb ? { hold: +mine.hold } : {}) }; let name = "";
+    const yes = await dialog(`<h3>Save as preset</h3><p>${esc(summary(now))}</p><div class="fields"><label><span>Name</span><input id="presetName" maxlength="40" spellcheck="false"></label></div><p class="small dim">A preset of yours with the same name is replaced.</p><div class="foot"><button data-close="">Cancel</button><button class="primary" id="presetSave">Save</button></div>`, (d) => {
+      const i = $("#presetName", d), save = () => { name = i.value.trim(); if (name) d.close("yes"); else i.focus(); }; $("#presetSave", d).onclick = save; i.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }; i.focus();
+    });
+    if (yes !== "yes") return; const p = { id: `own-${Date.now()}`, name, ...now }; mine.presets = [...mine.presets.filter((x) => x.name !== name), p]; Object.assign(mine, { preset: p.id, count: p.count, every: p.every }); keep(); draw();
+  }
+  async function dropPreset() { const p = current(); if (!p || !own(p) || !(await confirmBox(`Delete ${p.name}?`, "The camera's settings stay as they are.", "Delete"))) return; mine.presets = mine.presets.filter((x) => x !== p); keep(); draw(); }
   const saving = () => `<label class="check"><input type="checkbox" data-own="save" ${mine.save ? "checked" : ""}> Save each picture on this computer</label>`;
   const lastPicture = () => `<div class="lastshot" hidden><img alt="The last picture"><div><b></b><small></small></div></div>`;
   const progress = () => `<div class="shotstate" hidden><span></span><div class="bar"><i></i></div></div>`;
@@ -17,11 +35,12 @@ export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, sho
   function wire(el) {
     el.querySelectorAll("[data-set]").forEach((b) => (b.onchange = async () => { const k = b.dataset.set, was = s.options[k].value; await attempt(() => api.cameraSet(k, b.value)); if (s.options?.[k].value === was) b.value = was; }));
     el.querySelectorAll("[data-own]").forEach((b) => (b.onchange = () => { mine[b.dataset.own] = b.type === "checkbox" ? b.checked : b.value; keep(); if (b.dataset.own === "save") { api.cameraCopy(mine.save); el.dataset.key = ""; } update(); }));
+    el.querySelectorAll("[data-preset]").forEach((b) => (b.onchange = async () => { const p = presets().find((x) => x.id === b.value); b.disabled = true; if (p) await attempt(() => usePreset(p)); b.disabled = false; b.blur(); update(); }));
     const on = (name, fn) => el.querySelectorAll(`[data-do="${name}"]`).forEach((b) => (b.onclick = () => fn(b)));
     on("one", () => attempt(async () => { await aimed(); await api.cameraShoot({ hold: mine.hold }); }));
     on("series", () => attempt(async () => { await aimed(); const r = await api.cameraShoot({ hold: mine.hold, count: mine.count === "" ? 0 : mine.count, every: mine.every || 0 }); if (r) toast(`${r.stopped ? "Stopped. " : ""}${r.done} picture${r.done === 1 ? "" : "s"} taken`); }));
     on("stop", (b) => { b.disabled = true; attempt(() => api.cameraStop()); });
-    on("live", (b) => attempt(() => api.cameraLive(!s.live), b)); on("setup", () => show("camera")); on("folder", () => attempt(() => api.cameraFolder())); on("choose", gallery.choose); on("goto", (b) => goTo(b));
+    on("keep", () => attempt(keepPreset)); on("drop", () => attempt(dropPreset)); on("live", (b) => attempt(() => api.cameraLive(!s.live), b)); on("setup", () => show("camera")); on("folder", () => attempt(() => api.cameraFolder())); on("choose", gallery.choose); on("goto", (b) => goTo(b));
   }
   // Fills in what changes all the time, without building the page again, so that an open list or a half typed number stays.
   function update() {
@@ -35,6 +54,7 @@ export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, sho
     document.querySelectorAll("[data-facts]").forEach((el) => (el.textContent = facts()));
     document.querySelectorAll("[data-plan]").forEach((el) => { const n = +mine.count || 0, each = Math.max(+mine.every || 0, (s.bulb ? +mine.hold : s.seconds) || 0); el.textContent = `${n ? `About ${time((n - 1) * each + ((s.bulb ? +mine.hold : s.seconds) || 0))} in all. ` : "Goes on until you stop it. "}${s.bulb || s.seconds ? (each > (+mine.every || 0) ? "The exposure is longer than the interval, so each picture follows as soon as the camera is ready." : "") : ""}`; });
     if (s.options) document.querySelectorAll("[data-set]").forEach((el) => { const v = s.options[el.dataset.set].value; if (document.activeElement !== el || el.dataset.seen !== v) el.value = v; el.dataset.seen = v; el.disabled = !!b; });
+    if (s.options) document.querySelectorAll(".presets").forEach((el) => { const p = current(), i = $("select", el); if (document.activeElement !== i) i.value = p?.id || ""; i.disabled = !!b || !manual(); $('[data-do="drop"]', el).hidden = !p || !own(p); $('[data-do="keep"]', el).hidden = !!p; const about = el.nextElementSibling; about.textContent = p ? `${summary(p)}. ${p.note || ""}`.trim() : ""; about.hidden = !p; });
     const tab = $('#sideTabs [data-t="camera"]'), badge = r ? `Camera ${r.done}${r.count ? `/${r.count}` : ""}` : "Camera"; if (tab.textContent !== badge) tab.textContent = badge;
   }
 
@@ -85,7 +105,7 @@ export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, sho
     if (s.phase !== "ready") { el.innerHTML = `<p class="empty">${s.phase === "connecting" ? "Connecting to the camera…" : "Connect a camera to take pictures from here."}</p><div class="row"><button class="${s.phase === "off" ? "primary" : ""}" data-do="setup">Camera setup</button></div>`; return wire(el); }
     el.innerHTML = `${working() ? `${progress()}<button class="stop wide" data-do="stop">Stop taking pictures</button>` : `${progress()}<button class="primary wide" data-do="one">Take a picture</button>`}
       <p class="small" data-target hidden><span></span> <button class="link" data-do="goto">Go to it</button></p>
-      ${working() ? "" : `${exposure()}<h3>At intervals</h3><div class="fields shots">${typed("count", "Pictures, 0: no end", 0, 9999)}${typed("every", "Every, seconds", 0, 86400)}</div><p class="small dim" data-plan></p><button class="wide" data-do="series">Start the series</button>`}
+      ${working() ? "" : `${presetPicker()}${exposure()}<h3>At intervals</h3><div class="fields shots">${typed("count", "Pictures, 0: no end", 0, 9999)}${typed("every", "Every, seconds", 0, 86400)}</div><p class="small dim" data-plan></p><button class="wide" data-do="series">Start the series</button>`}
       ${saving()}<p class="small dim"><span data-facts></span>. <button class="link" data-do="setup">Camera setup</button></p>`;
     wire(el);
   }
@@ -125,7 +145,7 @@ export function makeCamera({ $, api, esc, store, attempt, toast, confirmBox, sho
   }
 
   // What the pages are built from. As long as it stays the same, only update() runs.
-  const key = () => JSON.stringify([s.phase, s.demo, s.dial, s.bulb, working(), !!s.run, mine.save, s.folder, s.phase === "ready" && Object.values(s.options).map((o) => [o.list.length, o.list.some((x) => x.value === o.value)]), kinds.length]);
+  const key = () => JSON.stringify([s.phase, s.demo, s.dial, s.bulb, working(), !!s.run, mine.save, mine.presets.map((p) => p.id), s.folder, s.phase === "ready" && Object.values(s.options).map((o) => [o.list.length, o.list.some((x) => x.value === o.value)]), kinds.length]);
   // The name of what the telescope is on goes along with each picture.
   let told = "null"; const aimed = () => { const a = s.phase === "ready" ? aim() : null, now = JSON.stringify(a); if (now === told) return; told = now; return api.cameraAim(a).catch(() => {}); };
   function draw() { if (view() === "camera") drawPage(); if (view() === "sky" && !$("#cameraPane").hidden) drawTab(); drawLive(); update(); }
